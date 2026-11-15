@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Sparkles, TrendingUp, Zap, ArrowRight, ChevronDown, Menu, X,
-  Check, Shield, Lock, AudioWaveform, ShieldCheck, LineChart, Layers,
+  Check, Shield, Lock, AudioWaveform, ShieldCheck, LineChart,
   ThumbsUp, MessageSquare, Repeat2, Eye, EyeOff,
 } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
@@ -41,7 +41,9 @@ const InstagramIcon = () => (
 );
 
 function useCountUp(target: number, decimals = 0) {
-  const [value, setValue] = useState(0);
+  // Start at the final number so the prerendered HTML (and no-JS crawlers) show the real
+  // value. In a live browser the count-up restarts from 0 when the stat scrolls into view.
+  const [value, setValue] = useState(target);
   const ref = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
@@ -51,6 +53,7 @@ function useCountUp(target: number, decimals = 0) {
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && !started.current) {
         started.current = true;
+        if (navigator.userAgent.includes('ReactSnap')) return;
         const duration = 1400;
         const start = performance.now();
         const tick = (now: number) => {
@@ -526,19 +529,18 @@ export default function Landing() {
     { icon: <AudioWaveform size={24} />, title: 'Learns Your Voice', desc: 'Feed Eclatale a few writing samples. Tell it your communication style. The more you use it, the more it sounds like the real you, not a polished, corporate, forgettable version of you.' },
     { icon: <Sparkles size={24} />, title: 'Smart Content Engine', desc: 'Two ways to create. Auto-generate from a topic in seconds, or bring your own idea and let Eclatale shape it into something worth reading. You control how much AI helps.' },
     { icon: <ShieldCheck size={24} />, title: 'Confidence Score Before You Post', desc: 'Before every post goes live, Eclatale checks it. Factual accuracy. Topic freshness. Voice consistency. You see a score, specific suggestions, and supporting references. Post with evidence, not hope.' },
-    { icon: <LineChart size={24} />, title: 'Real Growth Intelligence', desc: 'Track what actually matters. Not vanity metrics, but patterns. Which hooks work for you. Which topics resonate. Which times drive real engagement. Intelligence that makes your next post better than your last.' },
-    { icon: <Layers size={24} />, title: 'One Post, Every Platform', desc: "Write once. Eclatale adapts it for LinkedIn, Twitter, Instagram, and more. Each version tuned for that platform's style, character limit, and audience expectation." },
-    { icon: <TrendingUp size={24} />, title: 'Your Brand, Compounding', desc: 'Thirty days from now, Eclatale will know you better than any tool you\'ve ever used. Sixty days in, your content will feel effortless. This is what compounding looks like for personal brands.' },
+    { icon: <LineChart size={24} />, title: 'Real Growth Intelligence', desc: 'Focus on what actually matters. Not vanity metrics, but patterns. Import your LinkedIn analytics to see which hooks work for you, which topics resonate, and which times drive real engagement. Intelligence that makes your next post better than your last.' },
+       { icon: <TrendingUp size={24} />, title: 'Your Brand, Compounding', desc: 'Thirty days from now, Eclatale will know you better than any tool you\'ve ever used. Sixty days in, your content will feel effortless. This is what compounding looks like for personal brands.' },
   ];
 
 
   const faqs = [
-    { q: 'What exactly does Eclatale do?', a: 'Eclatale is a personal brand growth engine. It learns your authentic voice, checks every post for accuracy and freshness before you publish, and tracks the real career outcomes that matter (not vanity metrics) as part of a strategy built around your goals.' },
+    { q: 'What exactly does Eclatale do?', a: 'Eclatale is a personal brand growth engine. It learns your authentic voice, checks every post for accuracy and freshness before you publish, and helps you review the career outcomes that matter (not vanity metrics) as part of a strategy built around your goals.' },
     { q: 'Will the content sound like me?', a: 'Yes. Our AI analyzes your writing style, industry expertise, and personality to generate content that sounds authentically you. Every post is unique to your voice.' },
     { q: 'Is Eclatale safe for my LinkedIn account?', a: "Yes. Eclatale publishes exclusively through LinkedIn's official API, so your account stays fully compliant with zero risk of automation-related bans." },
     { q: 'Is there a free plan?', a: 'Yes! The free plan gives you 3 AI-generated LinkedIn posts per week with no credit card required. Upgrade to Individual for unlimited posts and the full growth toolkit.' },
     { q: 'Does the 7-day trial require a credit card?', a: 'No. The 7-day Individual trial starts without a card. Payment details are only requested after the trial ends and only if you choose to continue.' },
-    { q: 'How quickly will I see results?', a: 'Most users see engagement increase within 2 to 3 weeks of consistent posting. Personal brand growth compounds. The earlier and more consistently you post, the faster it builds.' },
+    { q: 'How quickly will I see results?', a: 'Personal brand growth compounds. The earlier and more consistently you post, the faster it builds. Results depend on your audience, topics and posting habits.' },
     { q: 'Does it work for non-English speakers?', a: 'Eclatale is currently optimized for English. Support for other languages is coming soon. Join the waitlist from Settings and we\'ll let you know when yours is ready.' },
     { q: 'Can I use Eclatale for my company LinkedIn page?', a: 'The Individual plan covers personal profiles. Company page support is coming in our upcoming SMB plan. Reach out if you want early access.' },
   ];
@@ -547,7 +549,7 @@ export default function Landing() {
     <div className="min-h-screen bg-white overflow-x-hidden">
       <Seo
         title="Eclatale: AI Personal Brand Growth OS for LinkedIn"
-        description="Eclatale uses AI to learn your authentic voice and generate LinkedIn content that sounds exactly like you. Built for founders, CEOs and executives growing their personal brand. Start free."
+        description="Eclatale uses AI to learn your authentic voice and generate LinkedIn content that sounds exactly like you. Built for professionals, consultants, founders and job seekers. Start free."
         path="/"
         jsonLd={[
           {
@@ -726,7 +728,7 @@ export default function Landing() {
         <div className="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 text-center">
           {[
             { value: 3, suffix: '', label: 'free posts every week' },
-            { value: 14, suffix: '', label: 'free tools, no signup' },
+            { value: 16, suffix: '', label: 'free tools, no signup' },
             { value: 100, suffix: '%', label: 'official LinkedIn API' },
             { value: 0, suffix: '', label: 'card required to start' },
           ].map((stat, i) => (
@@ -793,7 +795,7 @@ export default function Landing() {
       <section className="py-14 md:py-18 px-5 md:px-8 bg-white border-t border-[rgba(124,92,252,0.06)]">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-8">
-            <p className="tiny text-brand-muted mb-3">14 FREE TOOLS. NO ACCOUNT NEEDED.</p>
+            <p className="tiny text-brand-muted mb-3">16 FREE TOOLS. NO ACCOUNT NEEDED.</p>
             <h2 className="h2 text-brand-dark mb-3">Try them right now</h2>
             <p className="body-text max-w-md mx-auto">Every tool is free, instant, and runs on the same AI engine as the full product.</p>
           </div>
@@ -818,7 +820,7 @@ export default function Landing() {
           </div>
           <div className="text-center">
             <a href="/tools" className="btn-secondary inline-flex items-center gap-2">
-              See all 14 free tools
+              See all 16 free tools
             </a>
           </div>
         </div>
@@ -905,13 +907,12 @@ export default function Landing() {
           <div className="card p-8 md:p-10 max-w-md mx-auto text-left">
             <div className="text-sm font-semibold text-brand-purple uppercase tracking-wide mb-2">Individual</div>
             <div className="flex items-end gap-3 mb-1">
-              <span className="text-2xl text-brand-muted line-through">$49</span>
               <span className="text-5xl font-extrabold text-brand-dark">$19</span>
               <span className="text-brand-muted mb-1">/mo</span>
             </div>
             <p className="text-xs text-brand-muted mb-6">Billed monthly. Cancel anytime.</p>
             <ul className="space-y-3 mb-8">
-              {['Unlimited AI post generation', 'Persona voice learning engine', 'Content authenticity score', 'Direct LinkedIn publishing', 'Growth analytics dashboard'].map((item, i) => (
+              {['Unlimited AI post generation', 'Persona voice learning engine', 'Content authenticity score', 'Direct LinkedIn publishing', 'Analytics dashboard (import your LinkedIn analytics)'].map((item, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm text-brand-dark">
                   <Check size={16} className="text-brand-teal flex-shrink-0" /> {item}
                 </li>
@@ -960,7 +961,7 @@ export default function Landing() {
                 Ready to build your<br />personal brand?
               </h2>
               <p className="text-white/75 mb-8 text-base md:text-lg max-w-md mx-auto">
-                Join thousands of professionals growing their influence with AI.
+                Be one of the first professionals to try it.
               </p>
               <a href="/signup" onClick={handleStartFree} className="inline-flex items-center gap-2 bg-white text-brand-purple font-semibold px-8 py-4 rounded-full hover:bg-brand-bg transition-all shadow-brand-lg text-base">
                 Get Started Free <ArrowRight size={18} />
@@ -986,6 +987,7 @@ export default function Landing() {
               <a href="/pricing" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Pricing</a>
               <a href="/tools" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Free Tools</a>
               <a href="/resources" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Resources</a>
+              <a href="/contact" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Contact</a>
               <a href="/privacy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Privacy</a>
               <a href="/terms" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Terms</a>
               <a href="/refund-policy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Refund Policy</a>
@@ -1003,6 +1005,10 @@ export default function Landing() {
             </div>
             <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
           </div>
+          <p className="text-xs text-brand-muted text-center mt-4">
+            Eclatale is a registered business in Ontario, Canada. Toronto, ON.{' '}
+            <a href="mailto:info@eclatale.com" className="hover:text-brand-purple transition-colors">info@eclatale.com</a>
+          </p>
         </div>
       </footer>
     </div>

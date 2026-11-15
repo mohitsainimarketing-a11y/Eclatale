@@ -70,7 +70,7 @@ Eclatale publishes directly to LinkedIn using **LinkedIn's official API**, not b
 
 - Tools that use browser automation (simulating mouse clicks to publish) put LinkedIn accounts at risk of restriction. LinkedIn's system detects non-human behavior patterns.
 - Eclatale's API-based publishing is compliant with LinkedIn's terms of service.
-- Scheduling, posting, and engagement tracking all happen through official API endpoints.
+- Publishing happens through official LinkedIn API endpoints. You can import your LinkedIn analytics into Eclatale to review performance.
 
 **Eclatale does not use browser automation for any LinkedIn publishing or scheduling.**
 
@@ -174,7 +174,7 @@ People leaders use Eclatale to build employer brand content, share hiring philos
 
 ## Free Tools (No Signup Required)
 
-Eclatale offers 9 free LinkedIn tools at https://eclatale.com/tools:
+Eclatale offers 16 free LinkedIn tools at https://eclatale.com/tools. The main ones:
 
 1. **LinkedIn Hook Generator**: generates opening lines for LinkedIn posts. URL: https://eclatale.com/tools/hook-generator
 2. **LinkedIn Post Generator**: creates full LinkedIn posts from a topic input. URL: https://eclatale.com/tools/post-generator

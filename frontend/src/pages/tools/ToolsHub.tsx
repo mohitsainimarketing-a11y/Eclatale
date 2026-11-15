@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import Seo from '../../components/Seo';
 import { TOOLS } from './config';
+import SiteFooter from '../../components/SiteFooter';
 
 export default function ToolsHub() {
   return (
@@ -43,7 +44,7 @@ export default function ToolsHub() {
           Free <span className="gradient-text">LinkedIn Tools</span>
         </h1>
         <p className="body-text max-w-xl mx-auto mb-5">
-          14 free tools to write better, grow faster, and stand out on LinkedIn. No account required.
+          {TOOLS.length} free tools to write better, grow faster, and stand out on LinkedIn. No account required.
         </p>
         <p className="text-xs font-semibold text-brand-muted">
           No signup · No card · Instant results
@@ -67,12 +68,7 @@ export default function ToolsHub() {
         </div>
       </main>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-5xl" />
     </div>
   );
 }

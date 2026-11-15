@@ -33,7 +33,7 @@ function buildItems(close: () => void): PaletteItem[] {
     nav('Intelligence',     'Brand score and post analytics',         <BarChart3 size={16} />,   '/intelligence'),
     nav('Voice Profile',    'Set your personal writing voice',        <Target size={16} />,      '/persona-setup'),
     nav('Discover',         'Trending topics and inspiration',        <Compass size={16} />,     '/discover'),
-    nav('Free Tools',       '9 free LinkedIn tools',                  <Wrench size={16} />,      '/tools'),
+    nav('Free Tools',       '16 free LinkedIn tools',                  <Wrench size={16} />,      '/tools'),
     nav('Settings',         'Account, LinkedIn, notifications',       <Settings size={16} />,    '/settings'),
     nav('Pricing',          'Plans and billing',                      <CreditCard size={16} />,  '/pricing'),
     {

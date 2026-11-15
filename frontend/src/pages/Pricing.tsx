@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { trackEvent } from '../lib/analytics';
 import { apiFetch } from '../lib/apiFetch';
 import Seo from '../components/Seo';
+import SiteFooter from '../components/SiteFooter';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
 
@@ -210,16 +211,13 @@ export default function Pricing() {
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge bg-brand-purple text-white text-[11px] font-bold px-3 py-1">MOST POPULAR</div>
             <div className="text-sm font-semibold text-brand-purple uppercase tracking-wide mb-3">Individual</div>
             <div className="flex items-end gap-2 mb-1 flex-wrap">
-              <span className="text-xl text-brand-muted line-through">
-                ${billingCycle === 'monthly' ? monthlyPrice : annualMonthlyEquivalent.toFixed(2)}
-              </span>
               <span className="text-4xl font-extrabold text-brand-dark">
-                ${billingCycle === 'monthly' ? launchMonthly : launchAnnual}
+                ${billingCycle === 'monthly' ? monthlyPrice : annualMonthlyEquivalent.toFixed(2)}
               </span>
               <span className="text-brand-muted mb-1">/mo</span>
             </div>
             <p className="text-xs text-brand-muted mb-2">
-              {billingCycle === 'annual' ? 'Billed annually. ' : 'Billed monthly. '}Then ${billingCycle === 'monthly' ? monthlyPrice : annualMonthlyEquivalent.toFixed(2)}/mo after 3 months.
+              {billingCycle === 'annual' ? 'Billed annually. ' : 'Billed monthly. '}Use LAUNCH50 for 50% off your first 3 months (${billingCycle === 'monthly' ? launchMonthly : launchAnnual}/mo).
             </p>
             <div className="badge bg-[rgba(124,92,252,0.1)] text-brand-purple text-[11px] mb-5">
               <Zap size={12} /> 7-day free trial
@@ -331,17 +329,7 @@ export default function Pricing() {
       </div>
 
       {/* Footer */}
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)] mt-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <div className="flex items-center gap-6 flex-wrap justify-center">
-            <a href="/privacy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Privacy</a>
-            <a href="/terms" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Terms</a>
-            <a href="/refund-policy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Refund Policy</a>
-          </div>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-7xl" className="mt-8" />
     </div>
   );
 }

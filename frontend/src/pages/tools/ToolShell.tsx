@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ToolConfig, relatedTools } from './config';
+import SiteFooter from '../../components/SiteFooter';
 
 export function LoadingMessages({ messages }: { messages: string[] }) {
   const [idx, setIdx] = React.useState(0);
@@ -86,12 +87,7 @@ export default function ToolShell({ tool, children }: { tool: ToolConfig; childr
         </div>
       </div>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-4xl" />
     </div>
   );
 }

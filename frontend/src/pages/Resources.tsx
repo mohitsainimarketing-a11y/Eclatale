@@ -4,6 +4,7 @@ import Seo from '../components/Seo';
 import DownloadGateModal from '../components/DownloadGateModal';
 import { RESOURCES, type Resource } from '../data/resources';
 import { useResourceGate } from '../lib/useResourceGate';
+import SiteFooter from '../components/SiteFooter';
 
 function ResourceCard({ resource, onDownload }: { resource: Resource; onDownload: (r: Resource) => void }) {
   const [pinnedOpen, setPinnedOpen] = useState(false);
@@ -153,12 +154,7 @@ export default function Resources() {
         </div>
       </main>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-6xl" />
 
       {gateResource && (
         <DownloadGateModal

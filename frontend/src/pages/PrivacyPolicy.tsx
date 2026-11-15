@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import Seo from '../components/Seo';
+import SiteFooter from '../components/SiteFooter';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -11,10 +12,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+const mailLink = (
+  <a href="mailto:info@eclatale.com" className="text-brand-purple font-semibold hover:underline">info@eclatale.com</a>
+);
+
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen gradient-bg-page">
-      <Seo title="Privacy Policy" description="How Eclatale collects, uses, and protects your data." path="/privacy" />
+      <Seo title="Privacy Policy" description="How Eclatale collects, uses, and protects your data. Eclatale is a registered business in Ontario, Canada." path="/privacy" />
       <nav className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-[rgba(124,92,252,0.06)] px-5 md:px-8 h-14 md:h-[72px] flex items-center gap-3">
         <a href="/" className="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center text-brand-muted hover:text-brand-purple transition-colors" aria-label="Back"><ArrowLeft size={18} /></a>
         <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
@@ -22,46 +27,65 @@ export default function PrivacyPolicy() {
 
       <div className="max-w-2xl mx-auto px-5 md:px-8 py-12 md:py-16">
         <h1 className="h2 text-brand-dark mb-2">Privacy <span className="gradient-text">Policy</span></h1>
-        <p className="text-sm text-brand-muted mb-10">Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+        <p className="text-sm text-brand-muted mb-10">Last updated: November 15, 2026</p>
+
+        <Section title="Who we are">
+          <p>Eclatale ("we") is a business registered in Ontario, Canada, operated by its sole proprietor from Toronto, Ontario. Contact: {mailLink}.</p>
+        </Section>
 
         <Section title="What we collect">
-          <p>Account information (email, name), profile details you provide (role, industry, goals, bio), content you generate or save, and your LinkedIn profile data if you connect your account.</p>
-          <p>We also collect basic usage data (page views and feature interactions) to improve the product, and billing information (handled entirely by Stripe; we never see or store your card details).</p>
+          <ul className="list-disc pl-5 space-y-2">
+            <li>Account data: your name, email address and profile photo.</li>
+            <li>Profile details you give us: role, industry, goals, bio, writing samples and brand settings.</li>
+            <li>Content you create in Eclatale: drafts, published posts, resumes and ideas.</li>
+            <li>LinkedIn data, only if you connect your account through LinkedIn's official sign-in: your name, profile photo, LinkedIn member ID, and permission to publish posts that you choose to publish. If you upload a LinkedIn analytics export, we store the post metrics in that file.</li>
+            <li>Usage data: pages viewed and features used, to improve the product.</li>
+            <li>Billing data: handled by Stripe. We never see or store full card numbers.</li>
+          </ul>
         </Section>
 
         <Section title="How we use it">
-          <p>To generate AI content tailored to your voice and role, to personalize recommendations (best time to post, competitor data, growth score), to send transactional and opted-in marketing emails, and to process subscription billing.</p>
-          <p>We do not sell your personal data to third parties.</p>
+          <p>To provide the service (writing, checking and publishing your posts), to personalise suggestions to your voice, to show your own analytics, to send emails you have opted into, and to keep the service secure. We do not sell your data and we do not use it to train AI models.</p>
         </Section>
 
-        <Section title="LinkedIn data handling">
-          <p>When you connect LinkedIn, we access only what's required to publish posts on your behalf via LinkedIn's official API: your basic profile info and the ability to post as you. We never scrape your account, automate browser sessions, or access data outside LinkedIn's authorized API scopes.</p>
+        <Section title="LinkedIn data">
+          <p>We use LinkedIn data only to show you your own profile and posts and to publish posts you approve. We never publish without your action, never access other members' data, never scrape LinkedIn, and never automate connection requests, messages or comments. You can disconnect LinkedIn at any time in Settings, and we delete your LinkedIn tokens immediately.</p>
         </Section>
 
-        <Section title="Data retention">
-          <p>We retain your account and content data for as long as your account is active. If you delete your account, your posts, persona data, and connected account tokens are permanently removed within 30 days, except where retention is required for legal or billing compliance (e.g. tax records).</p>
+        <Section title="Service providers">
+          <p>We share data only with providers that help us run Eclatale: Supabase (database and sign-in), Vercel (hosting), Anthropic (AI text generation), Together AI (image generation), Firecrawl (reading public web pages for fact-checking), Amazon Web Services (file storage), SendGrid (email), Stripe (payments) and Google (sign-in and site analytics). Some providers process data outside Canada, including in the United States.</p>
+        </Section>
+
+        <Section title="Retention and deletion">
+          <p>We keep your data while your account is active. To export your data, email {mailLink}. To delete your account, use Settings or email {mailLink}. We delete your data within 30 days, except records we must keep for tax or legal reasons.</p>
+        </Section>
+
+        <Section title="Security">
+          <p>Data is encrypted in transit. Access to production data is limited to the operator. Sign-in tokens are stored encrypted.</p>
+        </Section>
+
+        <Section title="Cookies">
+          <p>We use essential cookies for sign-in and analytics cookies to understand usage. You can block analytics cookies in your browser.</p>
         </Section>
 
         <Section title="Your rights">
-          <p>You can access, correct, or export your data at any time from Settings. To request account deletion, contact us and we'll process it within 30 days. If you're in a jurisdiction with statutory data rights (e.g. GDPR, CCPA), those rights apply in full.</p>
+          <p>You can access, correct, export or delete your personal information, and withdraw consent, by contacting {mailLink}. If you are not satisfied, you may contact the Office of the Privacy Commissioner of Canada.</p>
         </Section>
 
-        <Section title="Contact">
-          <p>Questions about this policy? Reach us at <a href="mailto:hello@eclatale.com" className="text-brand-purple font-semibold hover:underline">hello@eclatale.com</a>.</p>
+        <Section title="Children">
+          <p>Eclatale is not intended for anyone under 16.</p>
+        </Section>
+
+        <Section title="Changes">
+          <p>We will post changes here and email account holders about significant changes.</p>
+        </Section>
+
+        <Section title="Governing law">
+          <p>This policy is governed by the laws of Ontario and the federal laws of Canada.</p>
         </Section>
       </div>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <div className="flex items-center gap-6 flex-wrap justify-center">
-            <a href="/privacy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Privacy</a>
-            <a href="/terms" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Terms</a>
-            <a href="/refund-policy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Refund Policy</a>
-          </div>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-7xl" />
     </div>
   );
 }

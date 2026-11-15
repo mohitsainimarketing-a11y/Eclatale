@@ -7,6 +7,7 @@ import { useResourceGate } from '../lib/useResourceGate';
 import NewsletterSignup from '../components/NewsletterSignup';
 import DownloadGateModal from '../components/DownloadGateModal';
 import Seo from '../components/Seo';
+import SiteFooter from '../components/SiteFooter';
 
 const LinkedInIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -257,12 +258,7 @@ export default function BlogPost() {
         )}
       </article>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-3xl" />
 
       {gateResource && (
         <DownloadGateModal

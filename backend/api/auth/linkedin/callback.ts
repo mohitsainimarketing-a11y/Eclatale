@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { encryptToken } from '../../../lib/tokenCrypto';
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
@@ -85,16 +86,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=no_member_id');
     }
 
-    await supabase.from('linkedin_connections').upsert({
+    // Encrypt before storing. A missing or bad key must fail loudly, never fall back to plaintext.
+    let encAccess: string;
+    let encRefresh: string | null;
+    try {
+      encAccess = encryptToken(accessToken);
+      encRefresh = refreshToken ? encryptToken(refreshToken) : null;
+    } catch (e: any) {
+      console.error('LinkedIn token encryption failed:', e?.message);
+      return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=' + encodeURIComponent('Server is missing its token encryption key. Please contact info@eclatale.com.'));
+    }
+
+    const { error: saveError } = await supabase.from('linkedin_connections').upsert({
       user_id: userId,
       linkedin_member_id: linkedinMemberId,
       linkedin_name: linkedinName,
       linkedin_picture_url: linkedinPicture,
-      access_token: accessToken,
-      refresh_token: refreshToken,
+      access_token: encAccess,
+      refresh_token: encRefresh,
       token_expires_at: tokenExpiresAt,
       updated_at: new Date().toISOString(),
     });
+    if (saveError) {
+      console.error('LinkedIn connection save failed:', saveError.message);
+      return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=save_failed');
+    }
 
     res.redirect(302, 'https://eclatale.com/dashboard?linkedin=connected');
   } catch (error: any) {

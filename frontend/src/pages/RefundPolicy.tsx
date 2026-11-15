@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ShieldCheck, Clock, XCircle } from 'lucide-react';
 import Seo from '../components/Seo';
+import SiteFooter from '../components/SiteFooter';
 
 export default function RefundPolicy() {
   return (
@@ -60,22 +61,12 @@ export default function RefundPolicy() {
           </div>
           <div>
             <h2 className="text-lg font-bold text-brand-dark mb-2">Contact</h2>
-            <p>Questions about a refund? Reach us at <a href="mailto:hello@eclatale.com" className="text-brand-purple font-semibold hover:underline">hello@eclatale.com</a>.</p>
+            <p>Questions about a refund? Reach us at <a href="mailto:info@eclatale.com" className="text-brand-purple font-semibold hover:underline">info@eclatale.com</a>.</p>
           </div>
         </div>
       </div>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <div className="flex items-center gap-6 flex-wrap justify-center">
-            <a href="/privacy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Privacy</a>
-            <a href="/terms" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Terms</a>
-            <a href="/refund-policy" className="text-sm text-brand-muted hover:text-brand-purple transition-colors">Refund Policy</a>
-          </div>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-7xl" />
     </div>
   );
 }

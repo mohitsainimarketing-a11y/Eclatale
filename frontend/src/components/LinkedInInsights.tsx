@@ -157,7 +157,7 @@ export default function LinkedInInsights({ userId }: { userId: string }) {
           <div>
             <h3 className="text-sm font-bold text-brand-dark mb-1">LinkedIn Insights</h3>
             <p className="text-xs text-brand-muted mb-3 max-w-lg">
-              Get real follower count, profile views, search appearances, and per-post impressions, automatically synced in the background while you browse LinkedIn.
+              Import your LinkedIn analytics to see follower count, profile views, search appearances, and per-post impressions in one place.
             </p>
             <div className="flex flex-wrap gap-2">
               <a

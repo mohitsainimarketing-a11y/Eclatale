@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Clock, Search } from 'lucide-react';
 import { blogPosts, BLOG_CATEGORIES } from '../data/blogPosts';
 import Seo from '../components/Seo';
+import SiteFooter from '../components/SiteFooter';
 
 export default function Blog() {
   const [category, setCategory] = useState<string>('All');
@@ -109,12 +110,7 @@ export default function Blog() {
         )}
       </main>
 
-      <footer className="py-8 px-5 md:px-8 border-t border-[rgba(124,92,252,0.06)]">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <a href="/" className="text-lg font-extrabold gradient-text">Eclatale</a>
-          <p className="text-sm text-brand-muted">&copy; {new Date().getFullYear()} Eclatale. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter widthClass="max-w-5xl" />
     </div>
   );
 }

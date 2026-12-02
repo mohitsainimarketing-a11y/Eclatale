@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { sendWelcomeEmail } from '../lib/emailService';
 import { createNotification } from '../lib/notifications';
-import { checkAuthToken, reconcileUserId } from '../lib/verifyAuth';
+import { requireUser } from '../lib/verifyAuth';
 
 export const config = {
   api: { bodyParser: false },
@@ -336,14 +336,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try { body = raw.length ? JSON.parse(raw.toString('utf-8')) : {}; } catch { body = {}; }
   }
   const query = Object.fromEntries(url.searchParams.entries());
-  const rawUserId = String(body.userId || query.userId || '');
-  let userId = rawUserId;
-  if (rawUserId) {
-    const authCheck = await checkAuthToken(supabase, req);
-    const reconciled = reconcileUserId(rawUserId, authCheck);
-    if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-    userId = reconciled.userId;
-  }
+  const signedIn = await requireUser(supabase, req, String(body.userId || query.userId || ''));
+  if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+  const { userId } = signedIn;
 
   try {
     switch (action) {

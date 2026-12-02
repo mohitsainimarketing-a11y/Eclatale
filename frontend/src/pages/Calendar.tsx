@@ -21,6 +21,16 @@ const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim(
 // SHARED TYPES
 // ─────────────────────────────────────────────────────────────────────────────
 
+type ScheduleStatus = 'needs_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled' | null;
+
+const CALENDAR_STATUSES = ['needs_approval', 'scheduled', 'publishing', 'failed'];
+const STATUS_STYLES: Record<string, { label: string; chip: string; text: string }> = {
+  needs_approval: { label: 'Needs approval', chip: 'bg-[rgba(255,159,10,0.14)] text-amber-700 hover:bg-[rgba(255,159,10,0.22)]', text: 'text-amber-700' },
+  scheduled: { label: 'Approved', chip: 'bg-[rgba(124,92,252,0.08)] text-brand-purple hover:bg-[rgba(124,92,252,0.14)]', text: 'text-brand-purple' },
+  publishing: { label: 'Publishing', chip: 'bg-[rgba(17,138,178,0.1)] text-brand-blue', text: 'text-brand-blue' },
+  failed: { label: 'Failed', chip: 'bg-[rgba(255,69,58,0.1)] text-red-500 hover:bg-[rgba(255,69,58,0.16)]', text: 'text-red-500' },
+};
+
 interface Post {
   id: string;
   content: string;
@@ -33,7 +43,7 @@ interface Post {
   linkedin_post_urn: string | null;
   created_at: string;
   scheduled_for?: string | null;
-  schedule_status?: 'scheduled' | 'published' | 'failed' | 'cancelled' | null;
+  schedule_status?: ScheduleStatus;
 }
 
 interface Analysis {
@@ -329,6 +339,12 @@ function AllPostsTab({ userId }: { userId: string }) {
                     <CalendarDays size={11} /> Scheduled {formatCountdown(post.scheduled_for)}
                   </span>
                 )}
+                {post.schedule_status === 'needs_approval' && (
+                  <span className="badge bg-[rgba(255,159,10,0.12)] text-amber-700 text-[11px]">Needs approval</span>
+                )}
+                {post.schedule_status === 'publishing' && (
+                  <span className="badge bg-[rgba(17,138,178,0.08)] text-brand-blue text-[11px]">Publishing</span>
+                )}
                 {post.schedule_status === 'failed' && (
                   <span className="badge bg-[rgba(255,69,58,0.08)] text-red-500 text-[11px]">Scheduling failed</span>
                 )}
@@ -449,7 +465,7 @@ interface ScheduledPost {
   id: string;
   content: string;
   scheduled_for: string;
-  schedule_status: 'scheduled' | 'published' | 'failed' | 'cancelled' | null;
+  schedule_status: ScheduleStatus;
 }
 interface Slot { time: string; days: number[]; }
 
@@ -489,7 +505,7 @@ function CalendarTab({ userId }: { userId: string }) {
     const rangeEnd = new Date(y, m + 2, 10).toISOString();
     const { data } = await supabase.from('posts')
       .select('id, content, scheduled_for, schedule_status')
-      .eq('user_id', uid).eq('schedule_status', 'scheduled')
+      .eq('user_id', uid).in('schedule_status', CALENDAR_STATUSES)
       .gte('scheduled_for', rangeStart).lte('scheduled_for', rangeEnd)
       .order('scheduled_for', { ascending: true });
     setPosts(data || []);
@@ -547,7 +563,12 @@ function CalendarTab({ userId }: { userId: string }) {
     if (next.getTime() < Date.now()) { alert("Can't reschedule a post into the past."); return; }
     const nextIso = next.toISOString();
     setPosts(prev => prev.map(p => p.id === post.id ? { ...p, scheduled_for: nextIso } : p));
-    await supabase.from('posts').update({ scheduled_for: nextIso }).eq('id', post.id);
+    const { data: moved } = await supabase.from('posts').update({ scheduled_for: nextIso })
+      .eq('id', post.id).in('schedule_status', ['scheduled', 'needs_approval']).select('id');
+    if (!moved?.length) {
+      alert('That post could not be moved. The calendar will reload.');
+      loadPosts(userId, year, month);
+    }
   };
 
   const saveSlots = async () => {
@@ -619,12 +640,13 @@ function CalendarTab({ userId }: { userId: string }) {
               </div>
               <div className="flex-1 flex flex-col gap-1 overflow-hidden">
                 {dayPosts.slice(0, 3).map(p => (
-                  <button key={p.id} draggable
+                  <button key={p.id} draggable={p.schedule_status === 'scheduled' || p.schedule_status === 'needs_approval'}
+                    title={STATUS_STYLES[p.schedule_status || '']?.label}
                     onDragStart={() => setDraggingId(p.id)}
                     onDragEnd={() => setDraggingId(null)}
                     onClick={() => setSelectedPost(p)}
-                    className={`text-left text-[10px] leading-snug px-1.5 py-1 rounded-md bg-[rgba(124,92,252,0.08)] text-brand-purple font-medium truncate cursor-grab active:cursor-grabbing transition-opacity ${
-                      draggingId === p.id ? 'opacity-30' : 'hover:bg-[rgba(124,92,252,0.14)]'
+                    className={`text-left text-[10px] leading-snug px-1.5 py-1 rounded-md font-medium truncate cursor-pointer transition-opacity ${STATUS_STYLES[p.schedule_status || '']?.chip || ''} ${
+                      draggingId === p.id ? 'opacity-30' : ''
                     }`}>
                     {new Date(p.scheduled_for).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {(p.content || '').split('\n')[0].slice(0, 40) || 'Untitled'}
                   </button>
@@ -634,6 +656,12 @@ function CalendarTab({ userId }: { userId: string }) {
             </div>
           );
         })}
+      </div>
+
+      <div className="flex flex-wrap gap-3 mt-3">
+        {CALENDAR_STATUSES.map(k => (
+          <span key={k} className={`text-[11px] font-semibold ${STATUS_STYLES[k].text}`}>{STATUS_STYLES[k].label}</span>
+        ))}
       </div>
 
       {loading && (
@@ -657,10 +685,13 @@ function CalendarTab({ userId }: { userId: string }) {
                 <X size={16} />
               </button>
             </div>
+            <p className={`text-[12px] font-bold mb-2 ${STATUS_STYLES[selectedPost.schedule_status || '']?.text || ''}`}>
+              {STATUS_STYLES[selectedPost.schedule_status || '']?.label}
+            </p>
             <p className="text-[13px] text-brand-dark leading-relaxed whitespace-pre-wrap line-clamp-[8] mb-4">{selectedPost.content}</p>
             <div className="flex items-center gap-2">
               <a href={`/create?postId=${selectedPost.id}`} className="btn-secondary flex-1 text-xs !py-2 text-center">Edit</a>
-              <button onClick={() => handleCancelScheduled(selectedPost.id)} disabled={cancelingId === selectedPost.id}
+              <button onClick={() => handleCancelScheduled(selectedPost.id)} disabled={cancelingId === selectedPost.id || selectedPost.schedule_status === 'publishing'}
                 className="flex-1 text-xs font-semibold text-red-500 border border-red-200 rounded-xl py-2 hover:bg-red-50 transition-colors disabled:opacity-50">
                 {cancelingId === selectedPost.id ? <Loader2 size={12} className="animate-spin mx-auto" /> : 'Cancel'}
               </button>

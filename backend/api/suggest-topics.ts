@@ -8,7 +8,7 @@ import { getDateContext } from '../lib/dateContext';
 import { getTrendContext, buildTrendPromptFragment } from '../lib/trendContext';
 import { isCreditsExhaustedError, creditsExhaustedBody } from '../lib/anthropicErrors';
 import { readCache, writeCache } from '../lib/intelligenceCache';
-import { checkAuthToken, reconcileUserId } from '../lib/verifyAuth';
+import { requireUser } from '../lib/verifyAuth';
 import { MODELS } from '../lib/models';
 
 const anthropic = createAnthropic();
@@ -26,13 +26,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     if (!req.body || typeof req.body !== 'object') return res.status(400).json({ error: 'Missing request body' });
     const { query, refresh } = req.body;
-    let userId = req.body.userId;
-    if (userId) {
-      const authCheck = await checkAuthToken(supabase, req);
-      const reconciled = reconcileUserId(userId, authCheck);
-      if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-      userId = reconciled.userId;
-    }
+    const signedIn = await requireUser(supabase, req, req.body.userId);
+    if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+    const { userId } = signedIn;
     const cacheable = !query; // only cache the no-query "Find ideas" case, not free-text searches
 
     if (cacheable && !refresh) {

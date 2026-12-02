@@ -11,7 +11,7 @@ import { getTrendContext, buildTrendPromptFragment } from '../lib/trendContext';
 import { isCreditsExhaustedError, creditsExhaustedBody } from '../lib/anthropicErrors';
 import { checkWeeklyPostLimit, incrementWeeklyPostCount } from '../lib/featureGates';
 import { handleSendFreeLimit } from './intelligence';
-import { checkAuthToken, reconcileUserId } from '../lib/verifyAuth';
+import { requireUser } from '../lib/verifyAuth';
 import { MODELS } from '../lib/models';
 import { waitUntil } from '@vercel/functions';
 
@@ -42,10 +42,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const researchMode = req.body.researchMode === true;
     let userId = req.body.userId;
     if (!topic || !tone || !contentType || !userId) return res.status(400).json({ error: 'Missing required fields' });
-    const authCheck = await checkAuthToken(supabase, req);
-    const reconciled = reconcileUserId(userId, authCheck);
-    if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-    userId = reconciled.userId;
+    const signedIn = await requireUser(supabase, req, userId);
+    if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+    userId = signedIn.userId;
     const length: ContentLength = CONTENT_LENGTH_INSTRUCTIONS[contentLength as ContentLength] ? contentLength : 'standard';
     // Angle-driven posts use the word-count length tiers from writingStyles.ts
     // (matches the Smart Canvas length pills exactly); non-angle callers keep

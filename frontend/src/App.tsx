@@ -16,6 +16,7 @@ const CreateTalk = lazy(() => import('./pages/CreateTalk'));
 const CreateResource = lazy(() => import('./pages/CreateResource'));
 const History = lazy(() => import('./pages/History'));
 const Schedule = lazy(() => import('./pages/Schedule'));
+const LinkedInFinish = lazy(() => import('./pages/LinkedInFinish'));
 const PersonaSetup = lazy(() => import('./pages/PersonaSetup'));
 const Settings = lazy(() => import('./pages/Settings'));
 const CreateVisual = lazy(() => import('./pages/CreateVisual'));
@@ -101,6 +102,7 @@ function App() {
           <Route path="/history" element={<Navigate to="/calendar" replace />} />
           <Route path="/schedule" element={<Navigate to="/calendar?tab=calendar" replace />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/linkedin/finish" element={<LinkedInFinish />} />
           <Route path="/persona-setup" element={<Navigate to="/brand-brain" replace />} />
           <Route path="/brand-brain" element={<BrandBrain />} />
           <Route path="/settings" element={<Settings />} />

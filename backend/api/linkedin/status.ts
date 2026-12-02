@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
-import { checkAuthToken, reconcileUserId } from '../../lib/verifyAuth';
+import { requireUser } from '../../lib/verifyAuth';
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
@@ -16,12 +16,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'POST') {
     try {
-      let { userId } = req.body;
-      if (!userId) return res.status(400).json({ error: 'Missing userId' });
-      const authCheck = await checkAuthToken(supabase, req);
-      const reconciled = reconcileUserId(userId, authCheck);
-      if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-      userId = reconciled.userId;
+      const signedIn = await requireUser(supabase, req, req.body?.userId);
+      if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+      const { userId } = signedIn;
       await supabase.from('linkedin_connections').delete().eq('user_id', userId);
       return res.json({ success: true });
     } catch (error: any) {
@@ -32,12 +29,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-  let userId = req.query.userId as string;
-  if (!userId) return res.status(400).json({ error: 'Missing userId' });
-  const authCheck = await checkAuthToken(supabase, req);
-  const reconciled = reconcileUserId(userId, authCheck);
-  if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-  userId = reconciled.userId;
+  const signedIn = await requireUser(supabase, req, req.query.userId as string);
+  if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+  const { userId } = signedIn;
 
   const { data: conn } = await supabase
     .from('linkedin_connections')

@@ -9,12 +9,7 @@ export interface AuthCheckResult {
 }
 
 /**
- * Verifies the Authorization: Bearer <token> header against Supabase Auth,
- * if one was sent. Does NOT require a token to be present. Callers decide
- * what to do with the result, so existing clients that haven't been
- * updated to send one yet keep working during rollout. Once a token IS
- * sent, callers should treat verifiedUserId as the source of truth over
- * any client-supplied userId in the request body.
+ * Verifies the Authorization: Bearer <token> header against Supabase Auth.
  */
 export async function checkAuthToken(supabase: SupabaseClient, req: VercelRequest): Promise<AuthCheckResult> {
   const header = req.headers.authorization || '';
@@ -27,15 +22,20 @@ export async function checkAuthToken(supabase: SupabaseClient, req: VercelReques
 }
 
 /**
- * Reconciles a client-supplied userId against a verified token, per the
- * staged rollout: a mismatch or invalid token is rejected outright; a
- * missing token falls back to trusting the body (pre-rollout behavior)
- * so unconverted callers don't break.
+ * Requires a valid token. If the caller also sent a userId, it must match.
+ * Always use the returned userId, never one from the request.
  */
-export function reconcileUserId(bodyUserId: string, auth: AuthCheckResult): { userId: string; error?: { status: number; message: string } } {
-  if (auth.tokenInvalid) return { userId: bodyUserId, error: { status: 401, message: 'Invalid or expired session token' } };
-  if (auth.verifiedUserId && auth.verifiedUserId !== bodyUserId) {
-    return { userId: bodyUserId, error: { status: 403, message: 'Token does not match requested userId' } };
+export async function requireUser(
+  supabase: SupabaseClient,
+  req: VercelRequest,
+  bodyUserId?: string,
+): Promise<{ userId: string } | { error: { status: number; message: string } }> {
+  const auth = await checkAuthToken(supabase, req);
+  if (!auth.verifiedUserId) {
+    return { error: { status: 401, message: 'Please sign in again to continue.' } };
   }
-  return { userId: auth.verifiedUserId || bodyUserId };
+  if (bodyUserId && bodyUserId !== auth.verifiedUserId) {
+    return { error: { status: 403, message: 'Token does not match requested userId' } };
+  }
+  return { userId: auth.verifiedUserId };
 }

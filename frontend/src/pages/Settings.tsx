@@ -338,6 +338,20 @@ export default function Settings() {
     setPhotoUploading(false);
   };
 
+  // The backend builds the LinkedIn link only for the signed-in user.
+  const handleConnectLinkedIn = async () => {
+    try {
+      const res = await apiFetch(`${API_URL}/api/auth/linkedin/callback`, {
+        method: 'POST', body: JSON.stringify({ action: 'start' }),
+      });
+      const data = await res.json();
+      if (!data.url) throw new Error(data.error);
+      window.location.href = data.url;
+    } catch (e: any) {
+      alert(e?.message || 'Could not start the LinkedIn connection. Please try again.');
+    }
+  };
+
   const disconnectLinkedIn = async () => {
     if (!userId) return;
     setLinkedinDisconnecting(true);
@@ -895,9 +909,9 @@ export default function Settings() {
                           Disconnect
                         </button>
                       ) : (
-                        <a href={`${API_URL}/api/auth/linkedin/callback?userId=${userId}`} className="btn-primary text-xs !py-2 !px-4">
+                        <button type="button" onClick={handleConnectLinkedIn} className="btn-primary text-xs !py-2 !px-4">
                           Connect
-                        </a>
+                        </button>
                       )}
                     </div>
                   </div>

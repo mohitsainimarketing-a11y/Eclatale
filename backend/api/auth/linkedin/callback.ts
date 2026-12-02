@@ -1,43 +1,62 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
-import crypto from 'crypto';
 import { encryptToken } from '../../../lib/tokenCrypto';
+import { requireUser } from '../../../lib/verifyAuth';
+import { createState, readState } from '../../../lib/linkedinState';
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const { code, state, error: oauthError, userId: connectUserId } = req.query;
+/**
+ * Connect flow:
+ * 1. POST { action: 'start' } (signed in) returns the LinkedIn authorize URL.
+ * 2. LinkedIn redirects here (GET). We only pass code and state to the website.
+ *    Nothing is saved yet.
+ * 3. POST { action: 'complete', code, state } (signed in) saves the connection,
+ *    only if the signed-in user is the one who started it.
+ */
+const FINISH_URL = 'https://eclatale.com/linkedin/finish';
 
-  // No `code` present and a userId is given: this is the "start OAuth" step,
-  // kick the user to LinkedIn's authorization screen.
-  if (!code && !oauthError && connectUserId) {
-    const state = crypto.randomBytes(16).toString('hex') + ':' + String(connectUserId);
-    const scopes = ['openid', 'profile', 'email', 'w_member_social'];
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  if (req.method === 'GET') {
+    const { code, state, error: oauthError } = req.query;
+    if (oauthError) {
+      return res.redirect(302, `https://eclatale.com/dashboard?linkedin=error&message=${encodeURIComponent(String(oauthError))}`);
+    }
+    if (!code || !state) return res.redirect(302, 'https://eclatale.com/settings');
+    // A URL fragment is never sent to a server, so the code stays out of logs.
+    const fragment = new URLSearchParams({ code: String(code), state: String(state) }).toString();
+    return res.redirect(302, `${FINISH_URL}#${fragment}`);
+  }
+
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const signedIn = await requireUser(supabase, req);
+  if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+  const { userId } = signedIn;
+  const { action, code, state } = req.body || {};
+
+  if (action === 'start') {
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: process.env.LINKEDIN_CLIENT_ID!,
       redirect_uri: process.env.LINKEDIN_REDIRECT_URI!,
-      state,
-      scope: scopes.join(' '),
+      state: createState(userId),
+      scope: ['openid', 'profile', 'email', 'w_member_social'].join(' '),
     });
-    return res.redirect(302, `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}`);
+    return res.json({ url: `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}` });
   }
 
-  if (oauthError) {
-    return res.redirect(302, `https://eclatale.com/dashboard?linkedin=error&message=${encodeURIComponent(String(oauthError))}`);
-  }
-
-  if (!code || !state) {
-    return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=missing_params');
-  }
-
-  const stateStr = String(state);
-  const userId = stateStr.split(':')[1];
-  if (!userId) {
-    return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=invalid_state');
+  if (action !== 'complete' || !code || !state) return res.status(400).json({ error: 'Missing code or state' });
+  if (readState(String(state)) !== userId) {
+    return res.status(403).json({ error: 'This LinkedIn link has expired or was started from another account. Please connect again from Settings.' });
   }
 
   try {
@@ -58,7 +77,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!tokenRes.ok) {
       const err = await tokenRes.text();
       console.error('Token exchange failed:', err);
-      return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=token_exchange_failed');
+      return res.status(502).json({ error: 'LinkedIn did not accept the connection. Please try again.' });
     }
 
     const tokenData: any = await tokenRes.json();
@@ -83,7 +102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (!linkedinMemberId) {
-      return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=no_member_id');
+      return res.status(502).json({ error: 'LinkedIn did not return your profile. Please try again.' });
     }
 
     // Encrypt before storing. A missing or bad key must fail loudly, never fall back to plaintext.
@@ -94,7 +113,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       encRefresh = refreshToken ? encryptToken(refreshToken) : null;
     } catch (e: any) {
       console.error('LinkedIn token encryption failed:', e?.message);
-      return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=' + encodeURIComponent('Server is missing its token encryption key. Please contact info@eclatale.com.'));
+      return res.status(500).json({ error: 'Server is missing its token encryption key. Please contact info@eclatale.com.' });
     }
 
     const { error: saveError } = await supabase.from('linkedin_connections').upsert({
@@ -109,12 +128,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     if (saveError) {
       console.error('LinkedIn connection save failed:', saveError.message);
-      return res.redirect(302, 'https://eclatale.com/dashboard?linkedin=error&message=save_failed');
+      return res.status(500).json({ error: 'Could not save your LinkedIn connection. Please try again.' });
     }
 
-    res.redirect(302, 'https://eclatale.com/dashboard?linkedin=connected');
+    return res.json({ success: true });
   } catch (error: any) {
     console.error('LinkedIn callback error:', error);
-    res.redirect(302, `https://eclatale.com/dashboard?linkedin=error&message=${encodeURIComponent(error.message)}`);
+    return res.status(500).json({ error: 'Could not connect LinkedIn. Please try again.' });
   }
 }

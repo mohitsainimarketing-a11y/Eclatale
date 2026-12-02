@@ -6,7 +6,7 @@ import { buildPersonaPrompt } from '../lib/personaPromptBuilder';
 import { cachedSystem } from '../lib/promptCache';
 import { getDateContext } from '../lib/dateContext';
 import { isCreditsExhaustedError, creditsExhaustedBody } from '../lib/anthropicErrors';
-import { checkAuthToken, reconcileUserId } from '../lib/verifyAuth';
+import { requireUser } from '../lib/verifyAuth';
 import { MODELS } from '../lib/models';
 
 const anthropic = createAnthropic();
@@ -26,10 +26,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!currentContent || !instruction || !userId) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-    const authCheck = await checkAuthToken(supabase, req);
-    const reconciled = reconcileUserId(userId, authCheck);
-    if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-    userId = reconciled.userId;
+    const signedIn = await requireUser(supabase, req, userId);
+    if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+    userId = signedIn.userId;
 
     const personaFragment = await buildPersonaPrompt(supabase, userId);
 

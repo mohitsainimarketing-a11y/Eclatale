@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic } from '../lib/anthropicClient';
 import { getDateContext } from '../lib/dateContext';
-import { checkAuthToken, reconcileUserId } from '../lib/verifyAuth';
+import { requireUser } from '../lib/verifyAuth';
 import { NO_DASH_RULE } from '../lib/writingStyles';
 import { MODELS } from '../lib/models';
 
@@ -176,10 +176,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let userId = req.body.userId;
 
     if (!userId) return res.status(400).json({ error: 'Missing userId' });
-    const authCheck = await checkAuthToken(supabase, req);
-    const reconciled = reconcileUserId(userId, authCheck);
-    if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-    userId = reconciled.userId;
+    const signedIn = await requireUser(supabase, req, userId);
+    if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+    userId = signedIn.userId;
 
     if (mode === 'carousel') return handleCarousel(req, res, userId);
 

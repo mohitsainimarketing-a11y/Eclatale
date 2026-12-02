@@ -23,7 +23,8 @@ import { buildPersonaPrompt } from '../lib/personaPromptBuilder';
 import { sendWelcomeEmail, sendFreeLimit, sendReengagement, sendDemoLeadEmail } from '../lib/emailService';
 import { checkGrowthMilestone, createNotification } from '../lib/notifications';
 import { requireFeature } from '../lib/featureGates';
-import { checkAuthToken, reconcileUserId } from '../lib/verifyAuth';
+import { requireUser } from '../lib/verifyAuth';
+import { publishTextPost, UNKNOWN_OUTCOME_MESSAGE } from '../lib/linkedinPublish';
 import { calculateVoiceMatchScore } from '../lib/voiceMatchScore';
 import { ariaChat, getAriaConversation, AriaMessage } from '../lib/aria';
 import { searchSourcesForTopic, computeTrustScore, extractDomain } from '../lib/webResearch';
@@ -45,6 +46,17 @@ const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SE
 // Base64-encoded PDF/DOCX uploads (resource-upload action) can exceed the
 // default 4.5mb body limit, so raise it for this multiplexed function.
 export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '15mb' } } };
+
+// Open to anyone (the free tools, the landing page demo and email links).
+const PUBLIC_ACTIONS = new Set(['unsubscribe', 'newsletter-subscribe', 'demo-lead', 'tools-generate']);
+// Run by the schedulers, with CRON_SECRET.
+const CRON_ACTIONS = new Set([
+  'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
+  'streak-risk-cron', 'publish-scheduled-posts',
+]);
+// Run by the operator, with ADMIN_SECRET.
+const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing']);
+const SECRET_ACTIONS = new Set([...CRON_ACTIONS, ...ADMIN_ACTIONS]);
 
 function parseJsonObject(text: string): any {
   const match = text.match(/\{[\s\S]*\}/);
@@ -560,66 +572,81 @@ async function streakRiskCron() {
   return { ok: true, considered: (profiles || []).length, results };
 }
 
-// Self-call base for publishScheduledPosts below.
-//
-// This was hardcoded to https://api.eclatale.com, which is registered as a
-// domain on the Vercel project but has NO DNS record. NXDOMAIN on both
-// 8.8.8.8 and 1.1.1.1. Every scheduled publish therefore failed at DNS, hit
-// the catch, and marked the post schedule_status:'failed'. The frontend was
-// unaffected because it calls the vercel.app host below via REACT_APP_API_URL.
-//
-// Once the DNS record exists, set PUBLIC_API_BASE_URL=https://api.eclatale.com
-// in the backend project env, with no code change needed.
-const API_BASE = (
-  process.env.PUBLIC_API_BASE_URL || 'https://backend-xi-olive-8eewk5s8qv.vercel.app'
-).replace(/\/+$/, '');
+// A post more than this far past its time is not published. The user is asked
+// to approve a new time, so nothing goes out unexpectedly late.
+const LATE_LIMIT_MS = 2 * 60 * 60 * 1000;
+// A post still 'publishing' after this long means the run died part way.
+const STUCK_AFTER_MS = 10 * 60 * 1000;
+// Stop starting new posts after this, to stay inside maxDuration.
+const RUN_BUDGET_MS = 40 * 1000;
+
+async function notifyScheduleProblem(userId: string, title: string, message: string) {
+  await createNotification(
+    supabase, userId, 'scheduled_post_failed', title, message,
+    { text: 'Open calendar', url: 'https://eclatale.com/calendar' }
+  );
+}
 
 /**
- * Publishes every post whose scheduled_for time has passed. Designed to be
- * safe to call at any interval (Vercel Hobby cron only fires ~daily, so this
- * is also exposed for an external cron service to hit every few minutes for
- * real "publish near the scheduled time" behavior. See CRON_SECRET auth
- * below). Reuses /api/linkedin/publish rather than duplicating its OAuth
- * token handling, rate limiting, and error-message logic.
+ * Publishes approved posts whose time has passed. Safe to call as often as
+ * needed: each post is claimed before LinkedIn is called, so overlapping runs
+ * cannot publish it twice. Meant to be called every 5 minutes by Supabase
+ * pg_cron, with the daily Vercel cron as a backup.
  */
 async function publishScheduledPosts() {
-  const { data: due } = await supabase
+  const startedAt = Date.now();
+
+  const { data: stuck } = await supabase
+    .from('posts')
+    .update({ schedule_status: 'failed', publishing_started_at: null })
+    .eq('schedule_status', 'publishing')
+    .lt('publishing_started_at', new Date(startedAt - STUCK_AFTER_MS).toISOString())
+    .select('user_id');
+  for (const post of stuck || []) {
+    await notifyScheduleProblem(post.user_id, 'Please check a post', UNKNOWN_OUTCOME_MESSAGE);
+  }
+
+  const { data: due, error: dueError } = await supabase
     .from('posts')
     .select('id, user_id, scheduled_for')
     .eq('schedule_status', 'scheduled')
-    .lte('scheduled_for', new Date().toISOString())
-    .limit(50);
+    .lte('scheduled_for', new Date(startedAt).toISOString())
+    .order('scheduled_for', { ascending: true })
+    .limit(20);
+  if (dueError) throw new Error(`Could not load due posts: ${dueError.message}`);
 
   const results: { postId: string; success: boolean; error?: string }[] = [];
   for (const post of due || []) {
-    try {
-      const publishRes = await fetch(`${API_BASE}/api/linkedin/publish`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ postId: post.id, userId: post.user_id }),
-      });
-      const publishData: any = await publishRes.json();
-      if (publishRes.ok && publishData.success) {
-        await supabase.from('posts').update({ schedule_status: 'published' }).eq('id', post.id);
-        await createNotification(
-          supabase, post.user_id, 'scheduled_post_published', 'Your scheduled post went live',
-          'The post you scheduled just published to LinkedIn.',
-          { text: 'View on LinkedIn', url: 'https://www.linkedin.com/feed/' }
-        );
-        results.push({ postId: post.id, success: true });
-      } else {
-        const errorMsg = publishData.error || 'Unknown publish error';
-        await supabase.from('posts').update({ schedule_status: 'failed' }).eq('id', post.id);
-        await createNotification(
-          supabase, post.user_id, 'scheduled_post_failed', 'A scheduled post failed to publish',
-          `We couldn't publish your scheduled post: ${errorMsg}`,
-          { text: 'Retry now', url: 'https://eclatale.com/history' }
-        );
-        results.push({ postId: post.id, success: false, error: errorMsg });
+    if (Date.now() - startedAt > RUN_BUDGET_MS) break; // the next run picks up the rest
+
+    if (startedAt - new Date(post.scheduled_for).getTime() > LATE_LIMIT_MS) {
+      const { data: held } = await supabase
+        .from('posts')
+        .update({ schedule_status: 'needs_approval' })
+        .eq('id', post.id)
+        .eq('schedule_status', 'scheduled')
+        .select('id')
+        .maybeSingle();
+      if (held) {
+        await notifyScheduleProblem(post.user_id, 'A scheduled post was missed',
+          'We did not publish it because its time had passed by more than 2 hours. Pick a new time to approve it again.');
+        results.push({ postId: post.id, success: false, error: 'missed' });
       }
-    } catch (e: any) {
-      await supabase.from('posts').update({ schedule_status: 'failed' }).eq('id', post.id);
-      results.push({ postId: post.id, success: false, error: e.message });
+      continue;
+    }
+
+    const result = await publishTextPost(supabase, post.user_id, post.id, { scheduled: true });
+    if (result.ok === true) {
+      await createNotification(
+        supabase, post.user_id, 'scheduled_post_published', 'Your scheduled post went live',
+        'The post you scheduled just published to LinkedIn.',
+        { text: 'View on LinkedIn', url: 'https://www.linkedin.com/feed/' }
+      );
+      results.push({ postId: post.id, success: true });
+    } else if (!result.skipped) {
+      await notifyScheduleProblem(post.user_id, 'A scheduled post failed to publish',
+        `We couldn't publish your scheduled post: ${result.error}`);
+      results.push({ postId: post.id, success: false, error: result.error });
     }
   }
   return { ok: true, checked: (due || []).length, results };
@@ -730,32 +757,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // `action` field (e.g. "kept") in the body.
     const action = String(req.query.action || body.action || '');
     const rawUserId = String(body.userId || req.query.userId || '');
-    let userId = rawUserId;
-    if (rawUserId) {
-      const authCheck = await checkAuthToken(supabase, req);
-      const reconciled = reconcileUserId(rawUserId, authCheck);
-      if (reconciled.error) return res.status(reconciled.error.status).json({ error: reconciled.error.message });
-      userId = reconciled.userId;
+    // Signed in by default: anything not listed here needs a valid login, and
+    // userId always comes from the verified token. New actions are protected
+    // without any extra code.
+    let userId = '';
+    if (!PUBLIC_ACTIONS.has(action) && !SECRET_ACTIONS.has(action)) {
+      const signedIn = await requireUser(supabase, req, rawUserId);
+      if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
+      userId = signedIn.userId;
+    }
+
+    // Scheduled jobs and admin tools use their own secret. Both fail closed.
+    if (CRON_ACTIONS.has(action)) {
+      const cronSecret = process.env.CRON_SECRET;
+      if (!cronSecret) return res.status(503).json({ error: 'CRON_SECRET is not configured' });
+      if ((req.headers.authorization || '') !== `Bearer ${cronSecret}`) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+    }
+    if (ADMIN_ACTIONS.has(action)) {
+      const adminSecret = process.env.ADMIN_SECRET;
+      if (!adminSecret) return res.status(503).json({ error: 'ADMIN_SECRET is not configured' });
+      if (String(body.adminSecret || req.query.adminSecret || '') !== adminSecret) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
     }
     const forceRefresh = !!body.refresh || req.query.refresh === 'true';
 
     // Digest actions (no per-request userId required for the cron).
     if (action === 'weekly-digest-cron') {
-      const secret = String(body.secret || req.query.secret || '');
-      if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
-        // Vercel Cron sends an Authorization: Bearer <CRON_SECRET> header.
-        const auth = req.headers.authorization || '';
-        if (auth !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
-      }
       const result = await weeklyDigestCron();
       return res.json(result);
     }
 
     if (action === 'trigger-digest') {
-      const adminSecret = String(body.adminSecret || req.query.adminSecret || '');
-      if (process.env.ADMIN_SECRET && adminSecret !== process.env.ADMIN_SECRET) {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
       const targetUserId = String(body.targetUserId || body.userId || req.query.userId || '');
       if (!targetUserId) return res.status(400).json({ error: 'Missing targetUserId' });
       const doSend = body.send === true || req.query.send === 'true';
@@ -764,20 +799,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'weekly-industry-briefing-cron') {
-      const secret = String(body.secret || req.query.secret || '');
-      if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
-        const auth = req.headers.authorization || '';
-        if (auth !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
-      }
       const result = await weeklyIndustryBriefingCron(anthropic, supabase);
       return res.json(result);
     }
 
     if (action === 'weekly-industry-briefing') {
-      const adminSecret = String(body.adminSecret || req.query.adminSecret || '');
-      if (process.env.ADMIN_SECRET && adminSecret !== process.env.ADMIN_SECRET) {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
       const targetUserId = String(body.targetUserId || body.userId || req.query.userId || '');
       if (!targetUserId) return res.status(400).json({ error: 'Missing targetUserId' });
       const doSend = body.send === true || req.query.send === 'true';
@@ -786,32 +812,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'reengagement-cron') {
-      const secret = String(body.secret || req.query.secret || '');
-      if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
-        const auth = req.headers.authorization || '';
-        if (auth !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
-      }
       return res.json(await reengagementCron());
     }
 
     if (action === 'publish-scheduled-posts') {
-      const secret = String(body.secret || req.query.secret || '');
-      if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
-        const auth = req.headers.authorization || '';
-        if (auth !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
-      }
       return res.json(await publishScheduledPosts());
     }
 
     if (action === 'streak-risk-cron') {
-      const secret = String(body.secret || req.query.secret || '');
-      if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
-        const auth = req.headers.authorization || '';
-        if (auth !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'Unauthorized' });
-      }
       return res.json(await streakRiskCron());
     }
 
+    // Scheduling a post is the user's approval for it to publish.
     if (action === 'schedule-post') {
       const postId = String(body.postId || '');
       const scheduledFor = String(body.scheduledFor || '');
@@ -822,6 +834,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const maxDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
       if (when > maxDate) return res.status(400).json({ error: 'Cannot schedule more than 60 days ahead' });
+      const { data: post } = await supabase.from('posts').select('status, schedule_status').eq('id', postId).eq('user_id', userId).maybeSingle();
+      if (!post) return res.status(404).json({ error: 'Post not found' });
+      if (post.status === 'published') return res.status(400).json({ error: 'This post has already been published' });
+      if (post.schedule_status === 'publishing') return res.status(409).json({ error: 'This post is being published right now.' });
       const { error } = await supabase.from('posts')
         .update({ scheduled_for: when.toISOString(), schedule_status: 'scheduled' })
         .eq('id', postId).eq('user_id', userId);
@@ -832,12 +848,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'cancel-scheduled-post') {
       const postId = String(body.postId || '');
       if (!userId || !postId) return res.status(400).json({ error: 'Missing userId or postId' });
-      const { data: post } = await supabase.from('posts').select('scheduled_for, schedule_status').eq('id', postId).eq('user_id', userId).maybeSingle();
-      if (!post) return res.status(404).json({ error: 'Post not found' });
-      if (post.schedule_status === 'scheduled' && post.scheduled_for && new Date(post.scheduled_for).getTime() - Date.now() < 5 * 60 * 1000) {
-        return res.status(400).json({ error: 'Too close to the scheduled time to cancel. It will publish shortly.' });
-      }
-      await supabase.from('posts').update({ schedule_status: 'cancelled', scheduled_for: null }).eq('id', postId);
+      // Only succeeds if publishing has not started.
+      const { data: cancelled, error } = await supabase.from('posts')
+        .update({ schedule_status: 'cancelled', scheduled_for: null })
+        .eq('id', postId).eq('user_id', userId)
+        .in('schedule_status', ['scheduled', 'needs_approval', 'failed'])
+        .select('id').maybeSingle();
+      if (error) return res.status(500).json({ error: 'Failed to cancel post' });
+      if (!cancelled) return res.status(409).json({ error: 'This post can no longer be cancelled. It may already be publishing.' });
       return res.json({ ok: true });
     }
 
@@ -863,6 +881,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const topic = String(body.topic || '').trim();
       const postContent = String(body.postContent || '').trim();
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Valid email required' });
+      const leadIp = extractClientIp(req.headers as any, req.socket?.remoteAddress || 'unknown');
+      if (!(await checkToolRateLimit(supabase, leadIp))) {
+        return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+      }
+      await logToolUsage(supabase, leadIp, 'demo-lead');
       // Save to newsletter_subscribers (upsert = no duplicates)
       await supabase.from('newsletter_subscribers').upsert({ email }, { onConflict: 'email' });
       // Also log the demo lead with context (silent if table doesn't exist)

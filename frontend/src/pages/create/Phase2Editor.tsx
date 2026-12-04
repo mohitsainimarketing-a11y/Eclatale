@@ -27,8 +27,8 @@ const BOLD = RICH_TEXT_STYLES.find(s => s.id === 'bold')!.apply;
 const ITALIC = RICH_TEXT_STYLES.find(s => s.id === 'italic')!.apply;
 const BOLD_ITALIC = RICH_TEXT_STYLES.find(s => s.id === 'bold-italic')!.apply;
 const looksLikeUrl = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
-// Hidden until the publish-due cron runs more than once a day (Hobby plan only allows daily).
-const SCHEDULING_ENABLED = false;
+// Scheduled posts are published by a Supabase pg_cron job every 5 minutes (eclatale-publish-due).
+const SCHEDULING_ENABLED = true;
 
 const LOADING_MESSAGES = [
   'Finding the latest on this topic...',

@@ -859,6 +859,79 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.json({ ok: true });
     }
 
+    // Approving a post is the user's go-ahead for it to publish at its time.
+    // Also used to retry a failed post (the user picks a new time).
+    if (action === 'approve-post') {
+      const postId = String(body.postId || '');
+      if (!userId || !postId) return res.status(400).json({ error: 'Missing userId or postId' });
+      const { data: post } = await supabase.from('posts')
+        .select('content, status, schedule_status, scheduled_for').eq('id', postId).eq('user_id', userId).maybeSingle();
+      if (!post) return res.status(404).json({ error: 'Post not found' });
+      if (post.status === 'published' || post.schedule_status === 'published') return res.status(400).json({ error: 'This post has already been published' });
+      if (post.schedule_status !== 'needs_approval' && post.schedule_status !== 'failed') {
+        return res.status(409).json({ error: 'This post is not waiting for approval.' });
+      }
+      const text = String(post.content || '').trim();
+      if (!text) return res.status(400).json({ error: 'This post is empty.' });
+      if (text.length > 3000) return res.status(400).json({ error: 'LinkedIn posts can be at most 3000 characters.' });
+      const when = new Date(String(body.scheduledFor || post.scheduled_for || ''));
+      if (isNaN(when.getTime()) || when.getTime() <= Date.now()) {
+        return res.status(400).json({ error: 'The time for this post has passed. Pick a new time.' });
+      }
+      if (when.getTime() > Date.now() + 60 * 24 * 60 * 60 * 1000) return res.status(400).json({ error: 'Cannot schedule more than 60 days ahead' });
+      const { data: approved, error } = await supabase.from('posts')
+        .update({ scheduled_for: when.toISOString(), schedule_status: 'scheduled' })
+        .eq('id', postId).eq('user_id', userId).in('schedule_status', ['needs_approval', 'failed'])
+        .select('id').maybeSingle();
+      if (error) return res.status(500).json({ error: 'Failed to approve post' });
+      if (!approved) return res.status(409).json({ error: 'This post changed while you were approving it. Reload and try again.' });
+      return res.json({ ok: true, scheduledFor: when.toISOString() });
+    }
+
+    // Approves every waiting post that still has a future time. Posts whose time
+    // has passed are left for the user to re-time one by one.
+    if (action === 'approve-all') {
+      if (!userId) return res.status(400).json({ error: 'Missing userId' });
+      const ids: string[] | null = Array.isArray(body.postIds) ? body.postIds.map(String).slice(0, 200) : null;
+      const nowIso = new Date().toISOString();
+      const limitIso = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
+      let q = supabase.from('posts').select('id, content')
+        .eq('user_id', userId).eq('schedule_status', 'needs_approval')
+        .gt('scheduled_for', nowIso).lte('scheduled_for', limitIso);
+      if (ids) q = q.in('id', ids);
+      const { data: candidates, error: readError } = await q.limit(200);
+      if (readError) return res.status(500).json({ error: 'Failed to approve posts' });
+      // Empty or too long for LinkedIn: leave waiting so the user can fix it first.
+      const valid = (candidates || []).filter(p => {
+        const len = String(p.content || '').trim().length;
+        return len > 0 && String(p.content).length <= 3000;
+      }).map(p => p.id);
+      let approvedCount = 0;
+      if (valid.length) {
+        const { data: approved, error } = await supabase.from('posts')
+          .update({ schedule_status: 'scheduled' })
+          .eq('user_id', userId).eq('schedule_status', 'needs_approval')
+          .gt('scheduled_for', nowIso).in('id', valid).select('id');
+        if (error) return res.status(500).json({ error: 'Failed to approve posts' });
+        approvedCount = (approved || []).length;
+      }
+      let pastQ = supabase.from('posts').select('id', { count: 'exact', head: true })
+        .eq('user_id', userId).eq('schedule_status', 'needs_approval').lte('scheduled_for', nowIso);
+      if (ids) pastQ = pastQ.in('id', ids);
+      const { count: skippedPast } = await pastQ;
+      return res.json({ ok: true, approved: approvedCount, skippedPast: skippedPast || 0, skippedInvalid: (candidates || []).length - valid.length });
+    }
+
+    // Pause everything: approved posts go back to waiting for approval.
+    if (action === 'pause-all-scheduled') {
+      if (!userId) return res.status(400).json({ error: 'Missing userId' });
+      const { data: paused, error } = await supabase.from('posts')
+        .update({ schedule_status: 'needs_approval' })
+        .eq('user_id', userId).eq('schedule_status', 'scheduled').select('id');
+      if (error) return res.status(500).json({ error: 'Failed to pause posts' });
+      return res.json({ ok: true, paused: (paused || []).length });
+    }
+
     if (action === 'unsubscribe') {
       const token = String(body.token || req.query.token || '');
       const type = String(body.type || req.query.type || '');

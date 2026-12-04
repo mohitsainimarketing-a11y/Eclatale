@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getValidToken } from './linkedinTokenRefresh';
 import { checkPostMilestone } from './notifications';
+import { PLACEHOLDER_RE } from './placeholder';
 
 /**
  * Text post publishing, shared by the manual route (/api/linkedin/publish) and
@@ -46,12 +47,21 @@ export async function publishTextPost(
 ): Promise<PublishResult> {
   const { data: current } = await supabase
     .from('posts')
-    .select('status, schedule_status')
+    .select('status, schedule_status, content')
     .eq('id', postId)
     .eq('user_id', userId)
     .maybeSingle();
 
   if (!current) return { ok: false, status: 404, error: 'Post not found' };
+  // A draft that still has an [ADD: ...] note must never reach LinkedIn.
+  if (PLACEHOLDER_RE.test(String(current.content || ''))) {
+    if (options.scheduled) {
+      await supabase.from('posts').update({ schedule_status: 'needs_approval' })
+        .eq('id', postId).eq('user_id', userId).eq('schedule_status', 'scheduled');
+      return { ok: false, status: 400, error: 'Draft still has an [ADD: ...] note.', skipped: true };
+    }
+    return { ok: false, status: 400, error: 'Replace each [ADD: ...] note with your own detail before publishing.' };
+  }
   if (current.status === 'published') {
     return { ok: false, status: 400, error: 'This post has already been published to LinkedIn', skipped: true };
   }

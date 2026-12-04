@@ -23,6 +23,7 @@ import { buildPersonaPrompt } from '../lib/personaPromptBuilder';
 import { sendWelcomeEmail, sendFreeLimit, sendReengagement, sendDemoLeadEmail } from '../lib/emailService';
 import { checkGrowthMilestone, createNotification } from '../lib/notifications';
 import { requireFeature } from '../lib/featureGates';
+import { generateWeek, PLACEHOLDER_RE } from '../lib/weekPlanner';
 import { requireUser } from '../lib/verifyAuth';
 import { publishTextPost, UNKNOWN_OUTCOME_MESSAGE } from '../lib/linkedinPublish';
 import { calculateVoiceMatchScore } from '../lib/voiceMatchScore';
@@ -834,9 +835,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const maxDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
       if (when > maxDate) return res.status(400).json({ error: 'Cannot schedule more than 60 days ahead' });
-      const { data: post } = await supabase.from('posts').select('status, schedule_status').eq('id', postId).eq('user_id', userId).maybeSingle();
+      const { data: post } = await supabase.from('posts').select('status, schedule_status, content').eq('id', postId).eq('user_id', userId).maybeSingle();
       if (!post) return res.status(404).json({ error: 'Post not found' });
       if (post.status === 'published') return res.status(400).json({ error: 'This post has already been published' });
+      if (PLACEHOLDER_RE.test(String(post.content || ''))) return res.status(400).json({ error: 'Replace each [ADD: ...] note with your own detail before scheduling.' });
       if (post.schedule_status === 'publishing') return res.status(409).json({ error: 'This post is being published right now.' });
       const { error } = await supabase.from('posts')
         .update({ scheduled_for: when.toISOString(), schedule_status: 'scheduled' })
@@ -859,6 +861,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.json({ ok: true });
     }
 
+    // "Generate my week": drafts the next few posts as Needs approval. Paid plans only,
+    // with a rolling weekly allowance, because every draft costs an AI call.
+    if (action === 'generate-week') {
+      if (!userId) return res.status(400).json({ error: 'Missing userId' });
+      const locked = await requireFeature(supabase, userId, 'schedulePost');
+      if (locked) return res.status(403).json(locked);
+      try {
+        const result = await generateWeek(anthropic, supabase, userId, { count: body.count, timeZone: body.timeZone });
+        if (!result.ok) return res.status(result.status).json({ error: result.error, message: result.message });
+        return res.json(result);
+      } catch (e: any) {
+        if (isCreditsExhaustedError(e)) return res.status(503).json(creditsExhaustedBody());
+        console.error('generate-week failed:', e);
+        return res.status(500).json({ error: 'generate_failed', message: 'Could not draft your posts. Please try again.' });
+      }
+    }
+
     // Approving a post is the user's go-ahead for it to publish at its time.
     // Also used to retry a failed post (the user picks a new time).
     if (action === 'approve-post') {
@@ -874,6 +893,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const text = String(post.content || '').trim();
       if (!text) return res.status(400).json({ error: 'This post is empty.' });
       if (text.length > 3000) return res.status(400).json({ error: 'LinkedIn posts can be at most 3000 characters.' });
+      if (PLACEHOLDER_RE.test(text)) return res.status(400).json({ error: 'Replace each [ADD: ...] note with your own detail before approving.' });
       const when = new Date(String(body.scheduledFor || post.scheduled_for || ''));
       if (isNaN(when.getTime()) || when.getTime() <= Date.now()) {
         return res.status(400).json({ error: 'The time for this post has passed. Pick a new time.' });
@@ -904,7 +924,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Empty or too long for LinkedIn: leave waiting so the user can fix it first.
       const valid = (candidates || []).filter(p => {
         const len = String(p.content || '').trim().length;
-        return len > 0 && String(p.content).length <= 3000;
+        return len > 0 && String(p.content).length <= 3000 && !PLACEHOLDER_RE.test(String(p.content));
       }).map(p => p.id);
       let approvedCount = 0;
       if (valid.length) {

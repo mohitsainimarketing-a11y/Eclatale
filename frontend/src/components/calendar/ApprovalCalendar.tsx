@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
   Check, X, Clock, Loader2, ChevronLeft, ChevronRight, Settings2, Pause, Eye, Pencil,
-  RotateCcw, Globe, CalendarDays,
+  RotateCcw, Globe, CalendarDays, Sparkles,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabaseClient';
 import { apiFetch } from '../../lib/apiFetch';
@@ -9,6 +9,8 @@ import { useToast } from '../../contexts/ToastContext';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
 const MAX_LENGTH = 3000;
+// Drafts written for you mark any personal detail they cannot know as [ADD: ...].
+const PLACEHOLDER_RE = /\[ADD:[^\]]*\]/i;
 
 type ScheduleStatus = 'needs_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled' | null;
 
@@ -89,6 +91,7 @@ function PostPanel({ post, userId, authorName, callApi, onClose, onChanged }: {
   const timePassed = !timeValid;
   const tooLong = draft.length > MAX_LENGTH;
   const empty = draft.trim().length === 0;
+  const needsDetail = PLACEHOLDER_RE.test(draft);
 
   // One update for text and time together, guarded so it cannot touch a post that has started publishing.
   const saveChanges = async (): Promise<boolean> => {
@@ -118,7 +121,7 @@ function PostPanel({ post, userId, authorName, callApi, onClose, onChanged }: {
   };
 
   const handleApprove = async () => {
-    if (tooLong || empty) return;
+    if (tooLong || empty || needsDetail) return;
     if (!timeValid) { showToast('error', 'Pick a time in the future first.'); return; }
     setBusy('approve');
     try {
@@ -174,6 +177,11 @@ function PostPanel({ post, userId, authorName, callApi, onClose, onChanged }: {
           )}
           {status === 'publishing' && (
             <p className="text-[12px] text-brand-blue bg-[rgba(17,138,178,0.08)] rounded-xl p-3">This post is being published right now.</p>
+          )}
+          {needsDetail && (
+            <p className="text-[12px] text-amber-800 bg-[rgba(255,159,10,0.12)] rounded-xl p-3 leading-relaxed">
+              This draft needs a real detail from you. Replace each [ADD: ...] note with your own result, story or number, then approve it. Eclatale does not invent these for you.
+            </p>
           )}
           {status === 'needs_approval' && timePassed && (
             <p className="text-[12px] text-amber-700 bg-[rgba(255,159,10,0.1)] rounded-xl p-3">The planned time has passed. Pick a new time to approve it.</p>
@@ -237,7 +245,7 @@ function PostPanel({ post, userId, authorName, callApi, onClose, onChanged }: {
             ) : null}
             <div className="flex gap-2">
               {(status === 'needs_approval' || status === 'failed') && (
-                <button onClick={handleApprove} disabled={!!busy || tooLong || empty || !timeValid}
+                <button onClick={handleApprove} disabled={!!busy || tooLong || empty || !timeValid || needsDetail}
                   className="btn-primary flex-1 text-sm !py-2.5 disabled:opacity-50">
                   {busy === 'approve' ? <Loader2 size={14} className="animate-spin" /> : status === 'failed' ? <RotateCcw size={14} /> : <Check size={14} />}
                   {status === 'failed' ? 'Retry at this time' : 'Approve'}
@@ -281,6 +289,8 @@ export default function ApprovalCalendar({ userId }: { userId: string }) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'' | 'approve' | 'pause'>('');
   const [working, setWorking] = useState(false);
+  const [weekAsk, setWeekAsk] = useState(false);
+  const [drafting, setDrafting] = useState(false);
   const [slotsOpen, setSlotsOpen] = useState(false);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [savingSlots, setSavingSlots] = useState(false);
@@ -305,7 +315,11 @@ export default function ApprovalCalendar({ userId }: { userId: string }) {
       method: 'POST', body: JSON.stringify({ action, userId, ...payload }),
     });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok || d.error) throw new Error(d.error || 'Something went wrong. Please try again.');
+    if (!res.ok || d.error) {
+      const err: any = new Error(d.message || d.error || 'Something went wrong. Please try again.');
+      err.code = d.error;
+      throw err;
+    }
     return d;
   }, [userId]);
 
@@ -371,13 +385,36 @@ export default function ApprovalCalendar({ userId }: { userId: string }) {
       const d = await callApi('approve-all', { postIds: summary.waitingFuture });
       const parts = [`${d.approved} post${d.approved === 1 ? '' : 's'} approved.`];
       if (d.skippedPast) parts.push(`${d.skippedPast} need a new time. Open each one to pick it.`);
-      if (d.skippedInvalid) parts.push(`${d.skippedInvalid} are empty or too long and need a fix first.`);
+      if (d.skippedInvalid) parts.push(`${d.skippedInvalid} need a fix first (empty, too long, or an [ADD: ...] note to fill in).`);
       showToast(d.approved ? 'success' : 'info', parts.join(' '));
     } catch (e: any) {
       showToast('error', e.message || 'Could not approve the posts.');
     }
     setConfirm('');
     setWorking(false);
+    refresh();
+  };
+
+  const handleGenerateWeek = async () => {
+    setDrafting(true);
+    try {
+      const d = await callApi('generate-week', { count: 3, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      const created: { scheduledFor: string; needsDetail: boolean }[] = d.created || [];
+      const needDetail = created.filter(c => c.needsDetail).length;
+      const parts = [`${created.length} post${created.length === 1 ? '' : 's'} drafted. Review each one, then approve it.`];
+      if (needDetail) parts.push(`${needDetail} need${needDetail === 1 ? 's' : ''} a real detail from you first.`);
+      if (d.failed) parts.push(`${d.failed} could not be written this time.`);
+      showToast('success', parts.join(' '));
+      if (created[0]?.scheduledFor) setAnchor(new Date(created[0].scheduledFor));
+      setWeekAsk(false);
+    } catch (e: any) {
+      if (e.code === 'feature_locked') {
+        showToast('info', 'Generate my week is part of the Individual plan.', { action: { label: 'Upgrade', onClick: () => { window.location.href = '/pricing'; } } });
+      } else {
+        showToast('error', e.message || 'Could not draft your posts. Please try again.');
+      }
+    }
+    setDrafting(false);
     refresh();
   };
 
@@ -513,8 +550,35 @@ export default function ApprovalCalendar({ userId }: { userId: string }) {
           <button onClick={() => setSlotsOpen(true)} className="btn-secondary text-sm !py-2 !px-4 flex items-center gap-1.5 ml-1">
             <Settings2 size={14} /> Posting times
           </button>
+          <button onClick={() => setWeekAsk(o => !o)} disabled={drafting} className="btn-primary text-sm !py-2 !px-4 flex items-center gap-1.5">
+            <Sparkles size={14} /> Generate my week
+          </button>
         </div>
       </div>
+
+      {weekAsk && (
+        <div className="card !p-4 mb-5">
+          {drafting ? (
+            <p className="text-sm text-brand-dark flex items-center gap-2">
+              <Loader2 size={15} className="animate-spin" /> Writing your next 3 posts. This takes about 30 seconds, please keep this page open.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm font-bold text-brand-dark">Draft your next 3 posts?</p>
+              <p className="text-[12px] text-brand-muted mt-1 leading-relaxed">
+                Eclatale writes them in your voice and places them on your next free posting days, using your posting times. They arrive as Needs approval, and nothing publishes until you approve each one.
+                Where a post needs a real result or story from you, it is marked with an [ADD: ...] note for you to fill in. You can draft up to 6 posts in any 7 days.
+              </p>
+              <div className="flex items-center gap-2 mt-3">
+                <button onClick={handleGenerateWeek} className="btn-primary text-xs !py-2 !px-4 flex items-center gap-1.5">
+                  <Sparkles size={13} /> Draft 3 posts
+                </button>
+                <button onClick={() => setWeekAsk(false)} className="text-xs font-semibold text-brand-muted hover:underline">Cancel</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {view === 'month' ? (
         <div className="grid grid-cols-7 gap-px bg-[rgba(0,0,0,0.06)] rounded-2xl overflow-hidden border border-[rgba(0,0,0,0.06)]">
@@ -585,7 +649,7 @@ export default function ApprovalCalendar({ userId }: { userId: string }) {
                       className={`text-left rounded-xl border border-[rgba(0,0,0,0.06)] overflow-hidden flex hover:shadow-sm transition-shadow ${draggingId === p.id ? 'opacity-30' : ''}`}>
                       <span className={`w-1 shrink-0 ${st?.bar || 'bg-gray-300'}`} />
                       <span className="p-2 min-w-0">
-                        <span className={`block text-[10px] font-bold ${st?.text || ''}`}>{timeLabel(p.scheduled_for)} · {st?.label}</span>
+                        <span className={`block text-[10px] font-bold ${st?.text || ''}`}>{timeLabel(p.scheduled_for)} · {st?.label}{PLACEHOLDER_RE.test(p.content || '') ? ' · Add your detail' : ''}</span>
                         <span className="block text-[12px] text-brand-dark leading-snug line-clamp-4 whitespace-pre-wrap break-words">{(p.content || '').slice(0, 160)}</span>
                       </span>
                     </button>
@@ -610,7 +674,7 @@ export default function ApprovalCalendar({ userId }: { userId: string }) {
       )}
       {!loading && posts.length === 0 && summary.approved === 0 && waitingCount === 0 && (
         <p className="text-[13px] text-brand-muted mt-4 flex items-center gap-2">
-          <CalendarDays size={15} /> No posts planned here yet. Schedule one from Create, or click the + on any day.
+          <CalendarDays size={15} /> No posts planned here yet. Click Generate my week, schedule one from Create, or click the + on any day.
         </p>
       )}
       <p className="text-[11px] text-brand-muted mt-4">

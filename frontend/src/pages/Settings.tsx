@@ -354,17 +354,21 @@ export default function Settings() {
 
   const disconnectLinkedIn = async () => {
     if (!userId) return;
+    if (!window.confirm('Disconnecting removes your LinkedIn connection and deletes your imported analytics. Your drafts stay.')) return;
     setLinkedinDisconnecting(true);
     try {
-      await apiFetch(`${API_URL}/api/linkedin/status`, {
+      const res = await apiFetch(`${API_URL}/api/linkedin/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({ userId }),
       });
+      if (!res.ok) throw new Error('disconnect failed');
       setLinkedinConnected(false);
       setLinkedinName('');
       setLinkedinPicture('');
-    } catch {}
+    } catch {
+      alert('Could not disconnect LinkedIn. Please try again.');
+    }
     setLinkedinDisconnecting(false);
   };
 

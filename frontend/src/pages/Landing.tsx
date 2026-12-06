@@ -537,7 +537,7 @@ export default function Landing() {
   const faqs = [
     { q: 'What exactly does Eclatale do?', a: 'Eclatale is a personal brand growth engine. It learns your authentic voice, checks every post for accuracy and freshness before you publish, and helps you review the career outcomes that matter (not vanity metrics) as part of a strategy built around your goals.' },
     { q: 'Will the content sound like me?', a: 'Yes. Our AI analyzes your writing style, industry expertise, and personality to generate content that sounds authentically you. Every post is unique to your voice.' },
-    { q: 'Is Eclatale safe for my LinkedIn account?', a: "Yes. Eclatale publishes exclusively through LinkedIn's official API, so your account stays fully compliant with zero risk of automation-related bans." },
+    { q: 'Is Eclatale safe for my LinkedIn account?', a: "Eclatale uses LinkedIn's official API. No browser automation or scraping." },
     { q: 'Is there a free plan?', a: 'Yes! The free plan gives you 3 AI-generated LinkedIn posts per week with no credit card required. Upgrade to Individual for unlimited posts and the full growth toolkit.' },
     { q: 'Does the 7-day trial require a credit card?', a: 'No. The 7-day Individual trial starts without a card. Payment details are only requested after the trial ends and only if you choose to continue.' },
     { q: 'How quickly will I see results?', a: 'Personal brand growth compounds. The earlier and more consistently you post, the faster it builds. Results depend on your audience, topics and posting habits.' },
@@ -755,8 +755,8 @@ export default function Landing() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6">
             <div className="card p-6 md:p-7 text-center">
               <div className="w-12 h-12 rounded-2xl gradient-primary flex items-center justify-center text-white mx-auto mb-4"><Shield size={22} /></div>
-              <h3 className="text-sm font-bold text-brand-dark mb-2">100% LinkedIn compliant</h3>
-              <p className="text-sm text-brand-muted leading-relaxed">Official API only. Zero ban risk. No browser automation, ever.</p>
+              <h3 className="text-sm font-bold text-brand-dark mb-2">Official LinkedIn API</h3>
+              <p className="text-sm text-brand-muted leading-relaxed">Uses LinkedIn's official API. No browser automation or scraping.</p>
             </div>
             <div className="card p-6 md:p-7 text-center">
               <div className="w-12 h-12 rounded-2xl gradient-primary flex items-center justify-center text-white mx-auto mb-4"><Lock size={22} /></div>

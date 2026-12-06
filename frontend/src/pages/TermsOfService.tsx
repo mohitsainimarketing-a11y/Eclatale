@@ -23,7 +23,7 @@ export default function TermsOfService() {
 
       <div className="max-w-2xl mx-auto px-5 md:px-8 py-12 md:py-16">
         <h1 className="h2 text-brand-dark mb-2">Terms of <span className="gradient-text">Service</span></h1>
-        <p className="text-sm text-brand-muted mb-10">Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+        <p className="text-sm text-brand-muted mb-10">Last updated: December 5, 2026</p>
 
         <Section title="Service description">
           <p>Eclatale is an AI-powered personal brand growth tool. It generates LinkedIn content in your voice, analyzes your writing patterns, and publishes on your behalf via LinkedIn's official API. By using Eclatale you agree to these terms.</p>
@@ -42,7 +42,7 @@ export default function TermsOfService() {
         </Section>
 
         <Section title="LinkedIn compliance">
-          <p>Eclatale publishes exclusively through LinkedIn's official Marketing/Share API, never through browser automation, scraping, or credential-based login. This means there is no risk of LinkedIn account restriction from using our publishing feature as intended.</p>
+          <p>Eclatale publishes exclusively through LinkedIn's official Share on LinkedIn API, never through browser automation, scraping, or credential-based login. We follow LinkedIn's API terms. You remain responsible for complying with LinkedIn's User Agreement.</p>
         </Section>
 
         <Section title="Limitation of liability">

@@ -60,7 +60,7 @@ allowlists the known ones, so read each warning rather than blindly rewriting it
 - Analytical dashboard with 3-dimension brand score (Consistency/Quality/Voice)
 - Google OAuth (Google Identity Services)
 - Notification system
-- LinkedIn Insights dashboard (Chrome extension scraper + sync backend)
+- (Removed 2026-12-05) LinkedIn Insights extension scraper and sync backend. Never scrape LinkedIn.
 - 5-pass humanizer (Humanize button in Phase2Editor). Pass 1 is punctuation, the em dash strip
 - UNIVERSAL_HUMAN_WRITING_RULES: 2026 algorithm data + 30+ banned words + structural anti-patterns
 

@@ -27,7 +27,7 @@ export default function PrivacyPolicy() {
 
       <div className="max-w-2xl mx-auto px-5 md:px-8 py-12 md:py-16">
         <h1 className="h2 text-brand-dark mb-2">Privacy <span className="gradient-text">Policy</span></h1>
-        <p className="text-sm text-brand-muted mb-10">Last updated: November 15, 2026</p>
+        <p className="text-sm text-brand-muted mb-10">Last updated: December 5, 2026</p>
 
         <Section title="Who we are">
           <p>Eclatale ("we") is a business registered in Ontario, Canada, operated by its sole proprietor from Toronto, Ontario. Contact: {mailLink}.</p>
@@ -38,7 +38,7 @@ export default function PrivacyPolicy() {
             <li>Account data: your name, email address and profile photo.</li>
             <li>Profile details you give us: role, industry, goals, bio, writing samples and brand settings.</li>
             <li>Content you create in Eclatale: drafts, published posts, resumes and ideas.</li>
-            <li>LinkedIn data, only if you connect your account through LinkedIn's official sign-in: your name, profile photo, LinkedIn member ID, and permission to publish posts that you choose to publish. If you upload a LinkedIn analytics export, we store the post metrics in that file.</li>
+            <li>LinkedIn data, only if you connect your account through LinkedIn's official sign-in: your name, profile photo, LinkedIn member ID, and permission to publish posts that you choose to publish.</li>
             <li>Usage data: pages viewed and features used, to improve the product.</li>
             <li>Billing data: handled by Stripe. We never see or store full card numbers.</li>
           </ul>
@@ -52,8 +52,17 @@ export default function PrivacyPolicy() {
           <p>We use LinkedIn data only to show you your own profile and posts and to publish posts you approve. We never publish without your action, never access other members' data, never scrape LinkedIn, and never automate connection requests, messages or comments. You can disconnect LinkedIn at any time in Settings, and we delete your LinkedIn tokens immediately.</p>
         </Section>
 
+        <Section title="LinkedIn post analytics">
+          <ul className="list-disc pl-5 space-y-2">
+            <li>Today, Eclatale does not store LinkedIn analytics. When LinkedIn API access is available, and only with your permission, Eclatale will read analytics for posts you published (impressions, reactions, comments, shares) through LinkedIn's official API.</li>
+            <li>We never access other members' data or private messages.</li>
+            <li>LinkedIn data is never sold and never used to train AI models.</li>
+            <li>Any analytics data we store is deleted when you disconnect LinkedIn or within 30 days of a deletion request.</li>
+          </ul>
+        </Section>
+
         <Section title="Service providers">
-          <p>We share data only with providers that help us run Eclatale: Supabase (database and sign-in), Vercel (hosting), Anthropic (AI text generation), Together AI (image generation), Firecrawl (reading public web pages for fact-checking), Amazon Web Services (file storage), SendGrid (email), Stripe (payments) and Google (sign-in and site analytics). Some providers process data outside Canada, including in the United States.</p>
+          <p>We share data only with providers that help us run Eclatale: Supabase (database and sign-in), Vercel (hosting), Anthropic (AI text generation), Together AI (image generation), Stripe (payments) and Google (sign-in, email delivery and site analytics). Some providers process data outside Canada, including in the United States.</p>
         </Section>
 
         <Section title="Retention and deletion">

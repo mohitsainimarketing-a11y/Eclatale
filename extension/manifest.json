@@ -3,7 +3,7 @@
   "name": "Eclatale: LinkedIn Brand Assistant",
   "version": "1.1.0",
   "description": "Your AI brand assistant on LinkedIn. Get post ideas, copy your profile to optimize it, and repurpose content from anywhere.",
-  "permissions": ["activeTab", "storage", "contextMenus", "notifications", "alarms", "tabs"],
+  "permissions": ["activeTab", "storage", "contextMenus", "notifications", "tabs"],
   "host_permissions": [
     "https://www.linkedin.com/*",
     "https://eclatale.com/*",
@@ -22,11 +22,6 @@
       "matches": ["https://www.linkedin.com/*"],
       "js": ["content.js"],
       "css": ["sidebar/sidebar.css"]
-    },
-    {
-      "matches": ["https://www.linkedin.com/*"],
-      "js": ["content-insights.js"],
-      "run_at": "document_idle"
     },
     {
       "matches": ["<all_urls>"],

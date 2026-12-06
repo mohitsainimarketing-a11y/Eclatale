@@ -19,7 +19,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const signedIn = await requireUser(supabase, req, req.body?.userId);
       if ('error' in signedIn) return res.status(signedIn.error.status).json({ error: signedIn.error.message });
       const { userId } = signedIn;
-      await supabase.from('linkedin_connections').delete().eq('user_id', userId);
+      // Disconnecting removes the tokens AND all LinkedIn analytics we stored.
+      // Analytics go first so a failure never leaves data behind with no way to remove it.
+      for (const table of ['linkedin_post_metrics', 'linkedin_insights_history', 'linkedin_connections']) {
+        const { error } = await supabase.from(table).delete().eq('user_id', userId);
+        if (error) {
+          console.error('LinkedIn disconnect delete failed:', table, error);
+          return res.status(500).json({ error: 'Could not finish disconnecting. Please try again.' });
+        }
+      }
       return res.json({ success: true });
     } catch (error: any) {
       console.error('LinkedIn disconnect error:', error);

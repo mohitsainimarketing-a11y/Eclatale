@@ -77,7 +77,6 @@ async function render() {
 
   if (ctx.type === 'profile') {
     actionsHtml = `
-      <button class="btn-primary" id="saveLeadBtn">👤 Save Lead</button>
       <a class="btn-secondary" href="https://eclatale.com/intelligence#profile" target="_blank">Optimize this profile</a>
       <div class="action-grid">
         <a class="action-card" href="https://eclatale.com/create" target="_blank"><span class="icon">✨</span>Create post</a>
@@ -117,10 +116,6 @@ async function render() {
   contentEl.innerHTML = `
     <div class="tab-panel active" id="panel-actions">
       ${actionsHtml}
-      <div class="footer-row">
-        <span class="sync-label" id="lastSyncLabel">Loading sync…</span>
-        <button id="syncNowBtn">Sync now</button>
-      </div>
       <button class="signout-btn" id="signOutBtn">Sign out</button>
     </div>
     <div class="tab-panel" id="panel-leads">
@@ -135,30 +130,6 @@ async function render() {
     await clearAuth();
     render();
   });
-
-  // Save lead (profile page)
-  if (ctx.type === 'profile') {
-    document.getElementById('saveLeadBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('saveLeadBtn');
-      btn.textContent = 'Saving…';
-      btn.disabled = true;
-      try {
-        // Ask content script to scrape the profile
-        const liTabs = await chrome.tabs.query({ url: 'https://www.linkedin.com/in/*' });
-        const target = liTabs.find(t => t.active) || liTabs[0];
-        if (!target?.id) { showToast('Open the LinkedIn profile tab first'); btn.textContent = '👤 Save Lead'; btn.disabled = false; return; }
-        const scraped = await chrome.tabs.sendMessage(target.id, { type: 'ECLATALE_SCRAPE_LEAD' });
-        if (!scraped?.ok) { showToast('Could not read profile data'); btn.textContent = '👤 Save Lead'; btn.disabled = false; return; }
-        await apiCall('save-lead', { lead: scraped.lead });
-        showToast('Lead saved!');
-        btn.textContent = '✓ Saved';
-      } catch {
-        showToast('Save failed. Try again.');
-        btn.textContent = '👤 Save Lead';
-        btn.disabled = false;
-      }
-    });
-  }
 
   // Copy post text
   if (ctx.type === 'post') {
@@ -188,26 +159,6 @@ async function render() {
   document.getElementById('repurposePageBtn')?.addEventListener('click', () => {
     chrome.tabs.create({ url: `https://eclatale.com/create/resource?url=${encodeURIComponent(tab?.url || '')}` });
   });
-
-  // Sync now button
-  document.getElementById('syncNowBtn')?.addEventListener('click', async () => {
-    const btn = document.getElementById('syncNowBtn');
-    btn.textContent = 'Syncing…';
-    btn.disabled = true;
-    const liTabs = await chrome.tabs.query({ url: 'https://www.linkedin.com/*' });
-    const target = liTabs.find(t => t.active) || liTabs[0];
-    if (target?.id) {
-      try { await chrome.tabs.sendMessage(target.id, { type: 'ECLATALE_SYNC_NOW' }); showToast('Synced!'); } catch {}
-    } else {
-      chrome.tabs.create({ url: 'https://www.linkedin.com/analytics/creator/' });
-    }
-    btn.textContent = 'Sync now'; btn.disabled = false;
-  });
-
-  // Last sync label
-  const { last_insights_sync } = await chrome.storage.local.get(['last_insights_sync']);
-  const lbl = document.getElementById('lastSyncLabel');
-  if (lbl) lbl.textContent = last_insights_sync ? `Synced ${timeAgo(last_insights_sync)}` : 'Not synced yet';
 
   // Stats panel
   try {

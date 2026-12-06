@@ -70,7 +70,7 @@ Eclatale publishes directly to LinkedIn using **LinkedIn's official API**, not b
 
 - Tools that use browser automation (simulating mouse clicks to publish) put LinkedIn accounts at risk of restriction. LinkedIn's system detects non-human behavior patterns.
 - Eclatale follows LinkedIn's API terms.
-- Publishing happens through official LinkedIn API endpoints. You can import your LinkedIn analytics into Eclatale to review performance.
+- Publishing happens through official LinkedIn API endpoints. Analytics through LinkedIn's official API are coming soon, and will only be read with your permission.
 
 **Eclatale does not use browser automation for any LinkedIn publishing or scheduling.**
 

@@ -529,7 +529,7 @@ export default function Landing() {
     { icon: <AudioWaveform size={24} />, title: 'Learns Your Voice', desc: 'Feed Eclatale a few writing samples. Tell it your communication style. The more you use it, the more it sounds like the real you, not a polished, corporate, forgettable version of you.' },
     { icon: <Sparkles size={24} />, title: 'Smart Content Engine', desc: 'Two ways to create. Auto-generate from a topic in seconds, or bring your own idea and let Eclatale shape it into something worth reading. You control how much AI helps.' },
     { icon: <ShieldCheck size={24} />, title: 'Confidence Score Before You Post', desc: 'Before every post goes live, Eclatale checks it. Factual accuracy. Topic freshness. Voice consistency. You see a score, specific suggestions, and supporting references. Post with evidence, not hope.' },
-    { icon: <LineChart size={24} />, title: 'Real Growth Intelligence', desc: 'Focus on what actually matters. Not vanity metrics, but patterns. Import your LinkedIn analytics to see which hooks work for you, which topics resonate, and which times drive real engagement. Intelligence that makes your next post better than your last.' },
+    { icon: <LineChart size={24} />, title: 'Real Growth Intelligence', desc: "Analytics: coming soon through LinkedIn's official API. See which hooks, topics and times work for you, with your permission." },
        { icon: <TrendingUp size={24} />, title: 'Your Brand, Compounding', desc: 'Thirty days from now, Eclatale will know you better than any tool you\'ve ever used. Sixty days in, your content will feel effortless. This is what compounding looks like for personal brands.' },
   ];
 
@@ -911,7 +911,7 @@ export default function Landing() {
             </div>
             <p className="text-xs text-brand-muted mb-6">Billed monthly. Cancel anytime.</p>
             <ul className="space-y-3 mb-8">
-              {['Unlimited AI post generation', 'Persona voice learning engine', 'Content authenticity score', 'Direct LinkedIn publishing', 'Analytics dashboard (import your LinkedIn analytics)'].map((item, i) => (
+              {['Unlimited AI post generation', 'Persona voice learning engine', 'Content authenticity score', 'Direct LinkedIn publishing', "Analytics (coming soon through LinkedIn's official API)"].map((item, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm text-brand-dark">
                   <Check size={16} className="text-brand-teal flex-shrink-0" /> {item}
                 </li>

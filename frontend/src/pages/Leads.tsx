@@ -196,7 +196,7 @@ export default function Leads() {
                 <Users size={22} className="text-brand-purple" /> Lead Manager
               </h1>
               <p className="text-sm text-brand-muted mt-1">
-                Save LinkedIn profiles from the extension. Write a DM or add notes from here.
+                Write a DM or add notes for your saved leads from here.
               </p>
             </div>
             <a href="/tools/linkedin-dm-writer"
@@ -210,7 +210,7 @@ export default function Leads() {
               <Users size={32} className="text-brand-purple/30 mx-auto mb-3" />
               <p className="font-bold text-brand-dark mb-1">No leads yet</p>
               <p className="text-sm text-brand-muted max-w-sm mx-auto">
-                Visit a LinkedIn profile with the Eclatale extension installed and click "Save Lead" to capture their info here.
+                Leads you save will appear here.
               </p>
             </div>
           ) : (

@@ -883,8 +883,7 @@ export default function Landing() {
                 Every tool I tried made that worse. They all generate the same confident, hollow
                 paragraphs, and you can feel it reading them. So I built the thing I actually
                 wanted: something that learns how <em>you</em> write, checks what it claims before
-                you publish, and posts through LinkedIn's official API so your account is never
-                at risk.
+                you publish, and posts through LinkedIn's official API with no browser automation or scraping.
               </p>
               <p className="text-brand-muted">
                 Eclatale is new. I'm building it in the open and the free plan is genuinely free.

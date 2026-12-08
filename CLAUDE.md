@@ -60,7 +60,7 @@ allowlists the known ones, so read each warning rather than blindly rewriting it
 - Analytical dashboard with 3-dimension brand score (Consistency/Quality/Voice)
 - Google OAuth (Google Identity Services)
 - Notification system
-- (Removed 2026-12-05) LinkedIn Insights extension scraper and sync backend. Never scrape LinkedIn.
+- (Removed 2026-12-08) Chrome extension deleted entirely, including its LinkedIn scraper. Never scrape LinkedIn.
 - 5-pass humanizer (Humanize button in Phase2Editor). Pass 1 is punctuation, the em dash strip
 - UNIVERSAL_HUMAN_WRITING_RULES: 2026 algorithm data + 30+ banned words + structural anti-patterns
 
@@ -72,7 +72,6 @@ allowlists the known ones, so read each warning rather than blindly rewriting it
 - Google Console → add Supabase callback URI
 - LinkedIn Member Post Analytics API → apply at LinkedIn developer portal
 - Stripe → switch to live keys
-- Chrome Web Store → submit extension
 
 ## How to deploy
 Frontend: cd frontend && npx vercel --prod

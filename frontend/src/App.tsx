@@ -31,7 +31,6 @@ const BlogPost = lazy(() => import('./pages/BlogPost'));
 const Unsubscribe = lazy(() => import('./pages/Unsubscribe'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
-const ExtensionAuth = lazy(() => import('./pages/ExtensionAuth'));
 const ToolsHub = lazy(() => import('./pages/tools/ToolsHub'));
 const ToolPage = lazy(() => import('./pages/tools/ToolPage'));
 const Discover = lazy(() => import('./pages/Discover'));
@@ -120,7 +119,6 @@ function App() {
           <Route path="/unsubscribe" element={<Unsubscribe />} />
           <Route path="/auth/reset-password" element={<ResetPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/extension-auth" element={<ExtensionAuth />} />
           <Route path="/resources" element={<Resources />} />
           <Route path="/tools" element={<ToolsHub />} />
           <Route path="/tools/:toolSlug" element={<ToolPage />} />

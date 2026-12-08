@@ -11,7 +11,7 @@
 const fs = require('fs');
 const p = require('path');
 
-const ROOTS = ['frontend/src', 'frontend/public', 'backend/lib', 'backend/api', 'extension', 'content/guides'];
+const ROOTS = ['frontend/src', 'frontend/public', 'backend/lib', 'backend/api', 'content/guides'];
 // Individual files outside the roots above. index.html carries the <title> and the OG/Twitter
 // meta, which is the most visible copy on the site: browser tabs, Google results, share cards.
 const EXTRA_FILES = ['frontend/index.html', 'CLAUDE.md'];

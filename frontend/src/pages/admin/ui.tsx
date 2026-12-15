@@ -31,3 +31,31 @@ export const Table = ({ children }: { children: React.ReactNode }) => (
 );
 export const Th = ({ children }: { children?: React.ReactNode }) => <th className="text-left px-3 py-2 font-semibold text-brand-muted whitespace-nowrap">{children}</th>;
 export const Td = ({ children, className = '' }: { children?: React.ReactNode; className?: string }) => <td className={`px-3 py-2 border-t border-gray-100 ${className}`}>{children}</td>;
+
+/** Modal confirm. The consequence text says exactly what will happen. */
+export function ConfirmDialog({ title, children, confirmLabel, danger, busy, disabled, onConfirm, onCancel }: {
+  title: string; children: React.ReactNode; confirmLabel: string; danger?: boolean; busy?: boolean; disabled?: boolean;
+  onConfirm: () => void; onCancel: () => void;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const cancelRef = React.useRef(onCancel);
+  cancelRef.current = onCancel;
+  React.useEffect(() => {
+    ref.current?.focus(); // once, so typing in the dialog is never interrupted
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelRef.current(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="bg-white rounded-xl p-5 w-full max-w-md outline-none">
+        <h3 className="text-lg font-extrabold text-brand-dark mb-2">{title}</h3>
+        <div className="text-sm text-brand-dark mb-4 space-y-2">{children}</div>
+        <div className="flex justify-end gap-2">
+          <button className="px-4 py-2 border rounded-lg text-sm" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className={`px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50 ${danger ? 'bg-red-600' : 'bg-purple-700'}`} onClick={onConfirm} disabled={busy || disabled}>{busy ? 'Working...' : confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

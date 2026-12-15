@@ -43,6 +43,7 @@ import { MODELS } from '../lib/models';
 import { prepareAllClusters, sendDueBriefs, sendBriefToUser, localNow, upcomingMondayUtc } from '../lib/mondayBrief';
 import { handleEmailAction, handleOpen, handleClick, dayIdeas, adminSummary, sendStoryReengagement } from '../lib/briefActions';
 import { handleAdminApi } from '../lib/adminApi';
+import { purgeDeletedUsers } from '../lib/adminHealth';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -58,7 +59,7 @@ const CRON_ACTIONS = new Set([
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
   'streak-risk-cron', 'publish-scheduled-posts', 'monday-brief-prepare', 'monday-brief-send',
   // Operator test send, run from the database with the vaulted scheduler secret.
-  'monday-brief-send-one',
+  'monday-brief-send-one', 'purge-deleted-users',
 ]);
 // Run by the operator, with ADMIN_SECRET.
 const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing', 'brief-admin-summary']);
@@ -802,6 +803,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const forceRefresh = !!body.refresh || req.query.refresh === 'true';
 
     // The Monday Brief: email link landings and tracking return HTML, images or redirects.
+    if (action === 'purge-deleted-users') return res.json(await purgeDeletedUsers(supabase));
     if (action === 'admin-api') return await handleAdminApi(supabase, req, res);
     if (action === 'e-act') return await handleEmailAction(anthropic, supabase, req, res);
     if (action === 'e-open') return await handleOpen(supabase, req, res);

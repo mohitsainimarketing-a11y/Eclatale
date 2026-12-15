@@ -33,3 +33,7 @@ export function downloadCsv(name: string, csv: string) {
 }
 
 export const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Never');
+
+let currentRole = '';
+export const setAdminRole = (r: string) => { currentRole = r; };
+export const getAdminRole = () => currentRole;

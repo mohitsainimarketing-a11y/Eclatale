@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getSupabase } from '../../lib/getSupabase';
-import { adminCall } from './adminApi';
+import { adminCall, setAdminRole } from './adminApi';
 
 const UsersScreen = React.lazy(() => import('./UsersScreen'));
 const EmailsScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.EmailsScreen })));
 const QueueScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.QueueScreen })));
+const HealthScreen = React.lazy(() => import('./HealthScreen'));
 const AuditScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.AuditScreen })));
 
 type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' | 'error';
 
 const NAV: { label: string; live: boolean }[] = [
   { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
-  { label: 'System health', live: false }, { label: 'Emails', live: true }, { label: 'Newsletter', live: false },
+  { label: 'System health', live: true }, { label: 'Emails', live: true }, { label: 'Newsletter', live: false },
   { label: 'Traffic', live: false }, { label: 'Inbox', live: false }, { label: 'Data requests', live: false },
   { label: 'Audit log', live: true },
 ];
@@ -136,7 +137,7 @@ export default function AdminApp() {
       const { data } = await supabase.auth.getSession();
       if (!data.session) { setGate('signin'); return; }
       const me = await adminCall<{ role: string; mfaVerified: boolean }>('me');
-      setRole(me.role);
+      setRole(me.role); setAdminRole(me.role);
       if (me.mfaVerified) { setGate('ready'); return; }
       const factors = await supabase.auth.mfa.listFactors();
       setGate(factors.data?.totp?.some(f => f.status === 'verified') ? 'challenge' : 'enroll');
@@ -184,6 +185,7 @@ export default function AdminApp() {
             {section === 'Overview' && <Overview />}
             {section === 'Users' && <UsersScreen />}
             {section === 'Publishing queue' && <QueueScreen />}
+            {section === 'System health' && <HealthScreen />}
             {section === 'Emails' && <EmailsScreen />}
             {section === 'Audit log' && <AuditScreen />}
           </React.Suspense>

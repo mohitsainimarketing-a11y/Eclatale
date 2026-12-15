@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin, logAdminAction, type AdminContext } from './adminAuth';
+import { health, cronSetActive, cronRun } from './adminHealth';
+import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
 
 const dayAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
@@ -55,7 +57,7 @@ async function usersList(supabase: SupabaseClient, ctx: AdminContext, q: Record<
   if (exporting && ctx.role !== 'admin') throw Object.assign(new Error('Only admins can export'), { status: 403 });
   const page = Math.max(0, Number(q.page) || 0);
   const size = exporting ? 5000 : Math.min(100, Math.max(1, Number(q.pageSize) || 25));
-  const cols = 'id, email, first_name, last_name, company_name, created_at, last_active_at, last_sign_in_at, subscription_tier, subscription_status, trial_ends_at, access_role, linkedin_connected, posts_total, posts_published, tags';
+  const cols = 'id, email, first_name, last_name, company_name, created_at, last_active_at, last_sign_in_at, subscription_tier, subscription_status, trial_ends_at, access_role, linkedin_connected, posts_total, posts_published, tags, suspended_at, deleted_at';
   let query = supabase.from('admin_user_directory').select(cols, { count: 'exact' });
   const s = safeSearch(q.search);
   if (s) query = query.or(`email.ilike.%${s}%,first_name.ilike.%${s}%,last_name.ilike.%${s}%,company_name.ilike.%${s}%`);
@@ -205,10 +207,21 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'tag-remove') return res.json(await changeTag(supabase, ctx, body, false));
     if (op === 'emails-list') return res.json(await emailsList(supabase, body));
     if (op === 'queue-list') return res.json(await queueList(supabase, body));
+    if (op === 'user-plan') return res.json(await changePlan(supabase, ctx, body));
+    if (op === 'user-trial-extend') return res.json(await extendTrial(supabase, ctx, body));
+    if (op === 'user-suspend') return res.json(await suspend(supabase, ctx, body));
+    if (op === 'user-unsuspend') return res.json(await unsuspend(supabase, ctx, body));
+    if (op === 'user-resend-welcome') return res.json(await resendWelcome(supabase, ctx, body));
+    if (op === 'user-set-role') return res.json(await setRole(supabase, ctx, body));
+    if (op === 'user-delete-preview') return res.json(await deletePreview(supabase, String(body.userId || '')));
+    if (op === 'user-delete') return res.json(await softDelete(supabase, ctx, body));
+    if (op === 'health') return res.json(await health(supabase));
+    if (op === 'cron-set-active') return res.json(await cronSetActive(supabase, ctx, body));
+    if (op === 'cron-run') return res.json(await cronRun(supabase, ctx, body));
     if (op === 'queue-cancel') return res.json(await queueCancel(supabase, ctx, String(body.postId || '')));
     return res.status(400).json({ error: 'Unknown operation', code: 'bad_op' });
   } catch (e: any) {
-    if (e?.status && e.status < 500) return res.status(e.status).json({ error: String(e.message), code: 'rejected' });
+    if (e?.status && e.status < 500) return res.status(e.status).json({ error: String(e.message), code: e.code || 'rejected' });
     return res.status(500).json({ error: 'Admin request failed', code: 'server_error', detail: String(e?.message || e).slice(0, 200) });
   }
 }

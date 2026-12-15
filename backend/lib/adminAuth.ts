@@ -9,6 +9,7 @@ export interface AdminContext {
   role: 'admin' | 'support';
   ip: string;
   userAgent: string;
+  token: string;
 }
 
 export type AdminAuthResult =
@@ -28,7 +29,29 @@ export const OP_ROLES: Record<string, AccessRole[]> = {
   'emails-list': ['admin', 'support'],
   'queue-list': ['admin', 'support'],
   'queue-cancel': ['admin'],
+  health: ['admin', 'support'],
+  'cron-set-active': ['admin'],
+  'cron-run': ['admin'],
+  'user-resend-welcome': ['admin', 'support'],
+  // Everything below is admin only (also the default for any operation not listed).
+  'user-plan': ['admin'],
+  'user-trial-extend': ['admin'],
+  'user-suspend': ['admin'],
+  'user-unsuspend': ['admin'],
+  'user-set-role': ['admin'],
+  'user-delete-preview': ['admin'],
+  'user-delete': ['admin'],
 };
+
+/** True when the token carries a second factor sign in made within the last `seconds`. */
+export function recentMfa(token: string, seconds = 300, now = Date.now()): boolean {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] || '', 'base64').toString('utf8'));
+    return (payload.amr || []).some((a: any) => a?.method === 'totp' && now / 1000 - Number(a.timestamp) <= seconds);
+  } catch {
+    return false;
+  }
+}
 
 /** Reads the authenticator assurance level from a token the server has already verified. */
 export function aalFromToken(token: string): string {
@@ -85,7 +108,7 @@ export async function requireAdmin(
     return { ok: false, status: 403, code: 'mfa_required', message: 'Two factor sign in is required for the admin area.' };
   }
 
-  return { ok: true, ctx: { userId: auth.verifiedUserId, role: role as 'admin' | 'support', ip, userAgent: String(req.headers['user-agent'] || '').slice(0, 300) } };
+  return { ok: true, ctx: { userId: auth.verifiedUserId, role: role as 'admin' | 'support', ip, userAgent: String(req.headers['user-agent'] || '').slice(0, 300), token } };
 }
 
 /** Every admin write calls this. Failure to log blocks the action. */

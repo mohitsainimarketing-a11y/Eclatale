@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { adminCall, downloadCsv, fmtDate, toCsv } from './adminApi';
 import { useAdminList } from './useAdminList';
+import UserActions from './UserActions';
 import { Badge, Pager, State, Table, Td, Th } from './ui';
 
 function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
@@ -26,6 +27,8 @@ function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <Badge tone="gray">Status: {u.subscription_status}</Badge>
               <Badge tone={u.linkedin_connected ? 'green' : 'gray'}>LinkedIn {u.linkedin_connected ? 'connected' : 'not connected'}</Badge>
               {u.access_role !== 'user' && <Badge tone="amber">{u.access_role}</Badge>}
+              {u.suspended_at && <Badge tone="amber">Suspended</Badge>}
+              {u.deleted_at && <Badge tone="red">Deleted</Badge>}
             </div>
             <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
               <div><dt className="text-brand-muted">Signed up</dt><dd>{fmtDate(u.created_at)}</dd></div>
@@ -34,6 +37,8 @@ function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <div><dt className="text-brand-muted">Trial ends</dt><dd>{u.trial_ends_at ? fmtDate(u.trial_ends_at) : 'No trial'}</dd></div>
             </dl>
           </div>
+
+          <UserActions user={u} onDone={() => setRev(r => r + 1)} />
 
           <div className="card p-4">
             <h4 className="font-bold mb-2">Tags</h4>
@@ -70,7 +75,7 @@ function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
               ))}</ul>
             )}
           </div>
-          <p className="text-xs text-brand-muted">{data.aiCost} Plan changes, credits, suspension and deletion arrive in the next slice, each with a confirm step and an audit entry.</p>
+          <p className="text-xs text-brand-muted">{data.aiCost} Credits arrive with the AI usage ledger.</p>
         </div>
       )}
     </div>

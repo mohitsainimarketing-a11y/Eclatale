@@ -95,7 +95,14 @@ async function getUnsubscribeToken(userId: string): Promise<string> {
   return data?.unsubscribe_token || '';
 }
 
+/** Suspended and deleted accounts get no email at all. */
+async function accountPaused(userId: string): Promise<boolean> {
+  const { data } = await supabase.from('profiles').select('suspended_at, deleted_at').eq('id', userId).maybeSingle();
+  return !!((data as any)?.suspended_at || (data as any)?.deleted_at);
+}
+
 async function shouldSend(userId: string, emailType: EmailType): Promise<boolean> {
+  if (await accountPaused(userId)) return false;
   const column = PREFERENCE_COLUMN[emailType];
   if (!column) return true; // transactional / no dedicated toggle yet
   const { data } = await supabase.from('profiles').select(column).eq('id', userId).maybeSingle();
@@ -276,6 +283,7 @@ export async function sendRenderedEmail(opts: {
   userId: string; emailType: string; to: string; subject: string; html: string; text: string;
   unsubscribeUrl: string;
 }): Promise<{ sent: boolean; reason?: string }> {
+  if (await accountPaused(opts.userId)) return { sent: false, reason: 'account_paused' };
   const { transport, from } = getTransport('digest');
   try {
     await transport.sendMail({

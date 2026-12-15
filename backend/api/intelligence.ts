@@ -49,6 +49,7 @@ import { processCampaigns, subscribeWithConsent, unsubscribeNewsletter } from '.
 import { submitContact } from '../lib/adminInbox';
 import { recordVisit } from '../lib/adminTraffic';
 import { checkBudget } from '../lib/adminAiCost';
+import { flagsForUser } from '../lib/adminFlags';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -812,6 +813,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // The Monday Brief: email link landings and tracking return HTML, images or redirects.
     if (action === 'purge-deleted-users') return res.json(await purgeDeletedUsers(supabase));
     if (action === 'admin-api') return await handleAdminApi(supabase, req, res, anthropic);
+    if (action === 'flags-me') return res.json({ flags: await flagsForUser(supabase, userId) });
     if (action === 'ai-budget-check') return res.json(await checkBudget(supabase));
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));
     if (action === 'track') { try { await recordVisit(supabase, req); } catch { /* never block a page for analytics */ } return res.status(204).end(); }

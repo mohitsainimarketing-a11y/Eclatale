@@ -67,6 +67,12 @@ const FEATURE_GATES: Record<Tier, Gates> = {
   },
 };
 
+/** Plain list of what a plan includes, for the admin plans view. Infinity becomes null. */
+export function describeGates(tier: string): Record<string, number | boolean | null> {
+  const g = (FEATURE_GATES as any)[tier] || FEATURE_GATES.free;
+  return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v === Infinity ? null : (v as number | boolean)]));
+}
+
 export function canAccess(userTier: string, feature: keyof Gates): boolean {
   const gates = FEATURE_GATES[(userTier as Tier)] || FEATURE_GATES.free;
   const value = gates[feature];

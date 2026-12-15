@@ -13,6 +13,8 @@ const OverviewScreen = React.lazy(() => import('./OverviewScreen'));
 const TrafficScreen = React.lazy(() => import('./TrafficScreen'));
 const AiCostScreen = React.lazy(() => import('./AiCostScreen'));
 const RevenueScreen = React.lazy(() => import('./RevenueScreen'));
+const FlagsScreen = React.lazy(() => import('./FlagsScreen'));
+const PlansScreen = React.lazy(() => import('./PlansScreen'));
 const AuditScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.AuditScreen })));
 
 type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' | 'error';
@@ -20,7 +22,7 @@ type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' |
 const NAV: { label: string; live: boolean }[] = [
   { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
   { label: 'System health', live: true }, { label: 'Emails', live: true }, { label: 'Newsletter', live: true },
-  { label: 'Traffic', live: true }, { label: 'Revenue', live: true }, { label: 'AI cost', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
+  { label: 'Traffic', live: true }, { label: 'Revenue', live: true }, { label: 'AI cost', live: true }, { label: 'Feature flags', live: true }, { label: 'Plans', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
   { label: 'Audit log', live: true },
 ];
 
@@ -153,6 +155,8 @@ export default function AdminApp() {
             {section === 'Traffic' && <TrafficScreen />}
             {section === 'Revenue' && <RevenueScreen />}
             {section === 'AI cost' && <AiCostScreen />}
+            {section === 'Feature flags' && <FlagsScreen />}
+            {section === 'Plans' && <PlansScreen />}
             {section === 'Users' && <UsersScreen />}
             {section === 'Publishing queue' && <QueueScreen />}
             {section === 'System health' && <HealthScreen />}

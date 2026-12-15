@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Home, PenLine, Lightbulb, CalendarDays, MoreHorizontal, BarChart3, Brain, Wrench, Settings, X } from 'lucide-react';
 import Sidebar, { MobileHeader } from './Sidebar';
 import { useSidebar } from '../contexts/SidebarContext';
+import AnnouncementBanner from './AnnouncementBanner';
 
 const CREATE_PATHS = ['/create', '/create-talk', '/create-resource', '/create-visual'];
 
@@ -143,6 +144,7 @@ export default function AppShell({ children, mobileTitle }: { children: React.Re
         <MobileHeader title={mobileTitle} />
         {/* pb-20 on mobile gives clearance above the bottom nav */}
         <div className="pb-20 md:pb-0">
+          <AnnouncementBanner />
           {children}
         </div>
       </div>

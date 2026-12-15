@@ -7,6 +7,7 @@ import { subscribersList, campaignsList, campaignSave, campaignPreview, campaign
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
 import { revenueReport } from './adminRevenue';
+import { announcementsList, announcementSave, announcementDelete } from './adminAnnouncements';
 import { flagsList, flagSave, flagDelete, plansView } from './adminFlags';
 import Stripe from 'stripe';
 import { health, cronSetActive, cronRun } from './adminHealth';
@@ -251,6 +252,9 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'announcements-list') return res.json(await announcementsList(supabase));
+    if (op === 'announcement-save') return res.json(await announcementSave(supabase, ctx, body));
+    if (op === 'announcement-delete') return res.json(await announcementDelete(supabase, ctx, body));
     if (op === 'flags-list') return res.json(await flagsList(supabase));
     if (op === 'flag-save') return res.json(await flagSave(supabase, ctx, body));
     if (op === 'flag-delete') return res.json(await flagDelete(supabase, ctx, body));

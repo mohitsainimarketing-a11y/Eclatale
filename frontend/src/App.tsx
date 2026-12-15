@@ -5,6 +5,7 @@ import CommandPalette from './components/CommandPalette';
 import { SidebarProvider } from './contexts/SidebarContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { lazyRoute } from './lib/lazyRoute';
+import { trackVisit } from './lib/trafficTracker';
 
 function PageLoader() {
   return (
@@ -91,6 +92,7 @@ function PageViewTracker() {
   const location = useLocation();
   useEffect(() => {
     trackEvent('page_view', { page_path: location.pathname });
+    trackVisit(location.pathname);
   }, [location]);
   return null;
 }

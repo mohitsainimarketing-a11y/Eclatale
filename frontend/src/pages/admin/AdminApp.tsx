@@ -9,6 +9,8 @@ const HealthScreen = React.lazy(() => import('./HealthScreen'));
 const InboxScreen = React.lazy(() => import('./InboxScreen'));
 const RequestsScreen = React.lazy(() => import('./RequestsScreen'));
 const NewsletterScreen = React.lazy(() => import('./NewsletterScreen'));
+const OverviewScreen = React.lazy(() => import('./OverviewScreen'));
+const TrafficScreen = React.lazy(() => import('./TrafficScreen'));
 const AuditScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.AuditScreen })));
 
 type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' | 'error';
@@ -16,7 +18,7 @@ type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' |
 const NAV: { label: string; live: boolean }[] = [
   { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
   { label: 'System health', live: true }, { label: 'Emails', live: true }, { label: 'Newsletter', live: true },
-  { label: 'Traffic', live: false }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
+  { label: 'Traffic', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
   { label: 'Audit log', live: true },
 ];
 
@@ -79,46 +81,6 @@ function MfaChallenge({ onDone }: { onDone: () => void }) {
       {err && <p className="text-sm text-red-600 mb-3" role="alert">{err}</p>}
       <button className="btn-primary w-full" disabled={busy || code.length < 6} onClick={verify}>{busy ? 'Checking...' : 'Continue'}</button>
     </Centered>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
-  return (
-    <div className="card p-4">
-      <p className="text-xs font-semibold text-brand-muted uppercase tracking-wide">{label}</p>
-      <p className="text-2xl font-extrabold text-brand-dark mt-1">{value}</p>
-      {hint && <p className="text-xs text-brand-muted mt-1">{hint}</p>}
-    </div>
-  );
-}
-
-function Overview() {
-  const [data, setData] = useState<any>(null); const [err, setErr] = useState(''); const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => {
-    setLoading(true); setErr('');
-    try { setData(await adminCall('overview')); } catch (e: any) { setErr(e.message); }
-    setLoading(false);
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
-  if (loading) return <p className="text-sm text-brand-muted" role="status">Loading overview...</p>;
-  if (err) return <div className="card p-4"><p className="text-sm text-red-600 mb-3" role="alert">{err}</p><button className="btn-primary !py-2 !px-4" onClick={load}>Try again</button></div>;
-  if (!data) return <p className="text-sm text-brand-muted">No data yet.</p>;
-  const failRate = data.emails7d.sent ? Math.round((data.emails7d.failed / data.emails7d.sent) * 100) : 0;
-  return (
-    <>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <Stat label="Users" value={data.users} hint={`${data.signups.d7} new this week, ${data.signups.d30} this month`} />
-        <Stat label="Active this week" value={data.active.wau} hint={`${data.active.mau} active in 30 days`} />
-        <Stat label="Paying users" value={data.payingUsers} />
-        <Stat label="Posts published" value={data.postsPublished} hint="Published only, never drafts" />
-      </div>
-      <div className="card p-4 flex items-center gap-3 mb-3">
-        <span className={`inline-block w-3 h-3 rounded-full ${failRate > 10 ? 'bg-red-500' : failRate > 2 ? 'bg-amber-400' : 'bg-green-500'}`} aria-hidden="true" />
-        <p className="text-sm text-brand-dark"><strong>Email:</strong> {data.emails7d.sent} sent and {data.emails7d.failed} not delivered in the last 7 days.</p>
-      </div>
-      <p className="text-xs text-brand-muted">{data.note}</p>
-    </>
   );
 }
 
@@ -185,7 +147,8 @@ export default function AdminApp() {
         <main className="flex-1 p-4 lg:p-8 max-w-5xl">
           <h2 className="text-2xl font-extrabold text-brand-dark mb-4">{section}</h2>
           <React.Suspense fallback={<p className="text-sm text-brand-muted" role="status">Loading...</p>}>
-            {section === 'Overview' && <Overview />}
+            {section === 'Overview' && <OverviewScreen goTo={setSection} />}
+            {section === 'Traffic' && <TrafficScreen />}
             {section === 'Users' && <UsersScreen />}
             {section === 'Publishing queue' && <QueueScreen />}
             {section === 'System health' && <HealthScreen />}

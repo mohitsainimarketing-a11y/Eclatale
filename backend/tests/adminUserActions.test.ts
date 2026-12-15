@@ -92,7 +92,7 @@ test('purge only touches accounts past 30 days and clears blocking tables before
       const c: any = {
         select: () => c, not: () => c, lt: (_col: string, v: string) => { calls.push(`cutoff ${v.slice(0, 10)}`); return c; }, limit: async () => ({ data: [{ id: 'u1', deleted_by: 'a1' }] }),
         insert: async () => { calls.push(`insert ${t}`); return { error: null }; },
-        delete: () => ({ eq: async () => { calls.push(`delete ${t}`); return { error: null }; }, ilike: async () => { calls.push(`delete ${t} by email`); return { error: null }; } }),
+        delete: () => ({ lt: async () => { calls.push(`retention ${t}`); return { error: null }; }, eq: async () => { calls.push(`delete ${t}`); return { error: null }; }, ilike: async () => { calls.push(`delete ${t} by email`); return { error: null }; } }),
       };
       return c;
     },
@@ -102,5 +102,6 @@ test('purge only touches accounts past 30 days and clears blocking tables before
   assert.equal(r.purged, 1);
   assert.ok(calls.includes('cutoff 2026-12-01'));
   assert.ok(calls.indexOf('delete publish_log') < calls.indexOf('deleteUser'));
+  assert.ok(calls.includes('retention site_visits'));
   assert.equal(calls[calls.length - 1], 'deleteUser');
 });

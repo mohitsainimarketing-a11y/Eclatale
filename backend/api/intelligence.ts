@@ -46,6 +46,7 @@ import { handleAdminApi } from '../lib/adminApi';
 import { purgeDeletedUsers } from '../lib/adminHealth';
 import { processCampaigns, subscribeWithConsent, unsubscribeNewsletter } from '../lib/adminNewsletter';
 import { submitContact } from '../lib/adminInbox';
+import { recordVisit } from '../lib/adminTraffic';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -55,7 +56,7 @@ const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SE
 export const config = { maxDuration: 300, api: { bodyParser: { sizeLimit: '15mb' } } };
 
 // Open to anyone (the free tools, the landing page demo and email links).
-const PUBLIC_ACTIONS = new Set(['unsubscribe', 'newsletter-subscribe', 'demo-lead', 'tools-generate', 'e-act', 'e-open', 'e-click', 'admin-api', 'contact-submit']); // admin-api does its own JWT, role and MFA check
+const PUBLIC_ACTIONS = new Set(['unsubscribe', 'newsletter-subscribe', 'demo-lead', 'tools-generate', 'e-act', 'e-open', 'e-click', 'admin-api', 'contact-submit', 'track']); // admin-api does its own JWT, role and MFA check
 // Run by the schedulers, with CRON_SECRET.
 const CRON_ACTIONS = new Set([
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
@@ -809,6 +810,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'purge-deleted-users') return res.json(await purgeDeletedUsers(supabase));
     if (action === 'admin-api') return await handleAdminApi(supabase, req, res, anthropic);
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));
+    if (action === 'track') { try { await recordVisit(supabase, req); } catch { /* never block a page for analytics */ } return res.status(204).end(); }
     if (action === 'contact-submit') {
       const ip = extractClientIp(req.headers as any, req.socket?.remoteAddress || 'unknown');
       if (!(await checkToolRateLimit(supabase, ip))) return res.status(429).json({ error: 'Too many messages. Please try again later.' });

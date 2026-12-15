@@ -4,6 +4,7 @@ import { requireAdmin, logAdminAction, type AdminContext } from './adminAuth';
 import type Anthropic from '@anthropic-ai/sdk';
 import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, requestsList, requestCreate, requestSetStatus, exportUserData } from './adminInbox';
 import { subscribersList, campaignsList, campaignSave, campaignPreview, campaignTest, campaignSchedule, campaignCancel } from './adminNewsletter';
+import { trafficReport, trends } from './adminTraffic';
 import { health, cronSetActive, cronRun } from './adminHealth';
 import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
 
@@ -17,7 +18,7 @@ async function count(q: PromiseLike<{ count: number | null; error: any }>): Prom
 
 async function overview(supabase: SupabaseClient) {
   const head = { count: 'exact' as const, head: true };
-  const [users, signups7, signups30, active7, active30, paying, published, failedEmails7, sentEmails7] = await Promise.all([
+  const [users, signups7, signups30, active7, active30, paying, published, failedEmails7, sentEmails7, postsCreated, postsScheduled, failedPub1, failedPub7, failedPub30, failedEm1, failedEm30, activeDay] = await Promise.all([
     count(supabase.from('profiles').select('id', head)),
     count(supabase.from('profiles').select('id', head).gte('created_at', dayAgo(7))),
     count(supabase.from('profiles').select('id', head).gte('created_at', dayAgo(30))),
@@ -27,13 +28,25 @@ async function overview(supabase: SupabaseClient) {
     count(supabase.from('posts').select('id', head).eq('status', 'published')),
     count(supabase.from('email_log').select('id', head).neq('status', 'sent').gte('sent_at', dayAgo(7))),
     count(supabase.from('email_log').select('id', head).gte('sent_at', dayAgo(7))),
+    count(supabase.from('posts').select('id', head).gte('created_at', dayAgo(7))),
+    count(supabase.from('posts').select('id', head).in('schedule_status', ['scheduled', 'needs_approval'])),
+    count(supabase.from('publish_log').select('id', head).eq('success', false).gte('created_at', dayAgo(1))),
+    count(supabase.from('publish_log').select('id', head).eq('success', false).gte('created_at', dayAgo(7))),
+    count(supabase.from('publish_log').select('id', head).eq('success', false).gte('created_at', dayAgo(30))),
+    count(supabase.from('email_log').select('id', head).eq('status', 'failed').gte('sent_at', dayAgo(1))),
+    count(supabase.from('email_log').select('id', head).eq('status', 'failed').gte('sent_at', dayAgo(30))),
+    count(supabase.from('profiles').select('id', head).gte('last_active_at', dayAgo(1))),
   ]);
   return {
     users, signups: { d7: signups7, d30: signups30 }, active: { wau: active7, mau: active30 },
     payingUsers: paying, postsPublished: published,
     emails7d: { sent: sentEmails7, failed: failedEmails7 },
+    dau: activeDay,
+    posts: { createdThisWeek: postsCreated, scheduledNow: postsScheduled },
+    failedPublishes: { d1: failedPub1, d7: failedPub7, d30: failedPub30 },
+    failedEmails: { d1: failedEm1, d7: failedEmails7, d30: failedEm30 },
     // Only published posts count toward any metric. Drafts are never included.
-    note: 'Phase 0 snapshot. Trend charts, MRR and AI cost arrive in Phase 1 and 2.',
+    note: 'Revenue and AI cost arrive in Phase 2.',
   };
 }
 
@@ -234,6 +247,8 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'traffic') return res.json(await trafficReport(supabase, body));
+    if (op === 'trends') return res.json(await trends(supabase, body));
     if (op === 'health') return res.json(await health(supabase));
     if (op === 'cron-set-active') return res.json(await cronSetActive(supabase, ctx, body));
     if (op === 'cron-run') return res.json(await cronRun(supabase, ctx, body));

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logAdminAction, type AdminContext } from './adminAuth';
+import { purgeOldVisits } from './adminTraffic';
 
 export type Light = 'green' | 'amber' | 'red' | 'unknown';
 const reject = (status: number, message: string) => Object.assign(new Error(message), { status });
@@ -101,6 +102,7 @@ export async function cronRun(supabase: SupabaseClient, ctx: AdminContext, q: Re
 const BLOCKING_TABLES = ['publish_log', 'linkedin_connections', 'generated_assets', 'image_usage', 'persona_profiles', 'persona_signals'];
 
 export async function purgeDeletedUsers(supabase: SupabaseClient, now = Date.now(), maxPerRun = 25) {
+  await purgeOldVisits(supabase, now); // retention: traffic rows older than 400 days
   const cutoff = new Date(now - 30 * 86_400_000).toISOString();
   const { data: due } = await supabase.from('profiles').select('id, deleted_by').not('deleted_at', 'is', null).lt('deleted_at', cutoff).limit(maxPerRun);
   const results: { id: string; purged: boolean; error?: string }[] = [];

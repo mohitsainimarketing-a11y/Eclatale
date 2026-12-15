@@ -7,6 +7,7 @@ import { subscribersList, campaignsList, campaignSave, campaignPreview, campaign
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
 import { revenueReport } from './adminRevenue';
+import { alertsList, alertAck, alertMute, alertsCheckNow } from './adminAlerts';
 import { healthOverview, segmentsSummary, segmentMembers, cohorts } from './adminInsights';
 import { announcementsList, announcementSave, announcementDelete } from './adminAnnouncements';
 import { flagsList, flagSave, flagDelete, plansView } from './adminFlags';
@@ -253,6 +254,10 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'alerts-list') return res.json(await alertsList(supabase));
+    if (op === 'alert-ack') return res.json(await alertAck(supabase, ctx, body));
+    if (op === 'alert-mute') return res.json(await alertMute(supabase, ctx, body));
+    if (op === 'alerts-check-now') return res.json(await alertsCheckNow(supabase, ctx));
     if (op === 'health-overview') return res.json(await healthOverview(supabase, body));
     if (op === 'segments-summary') return res.json(await segmentsSummary(supabase));
     if (op === 'segment-members') return res.json(await segmentMembers(supabase, ctx, body));

@@ -51,6 +51,7 @@ import { recordVisit } from '../lib/adminTraffic';
 import { checkBudget } from '../lib/adminAiCost';
 import { flagsForUser } from '../lib/adminFlags';
 import { announcementsForUser } from '../lib/adminAnnouncements';
+import { checkAlerts } from '../lib/adminAlerts';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -66,7 +67,7 @@ const CRON_ACTIONS = new Set([
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
   'streak-risk-cron', 'publish-scheduled-posts', 'monday-brief-prepare', 'monday-brief-send',
   // Operator test send, run from the database with the vaulted scheduler secret.
-  'monday-brief-send-one', 'purge-deleted-users', 'newsletter-process', 'ai-budget-check',
+  'monday-brief-send-one', 'purge-deleted-users', 'newsletter-process', 'ai-budget-check', 'alerts-check',
 ]);
 // Run by the operator, with ADMIN_SECRET.
 const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing', 'brief-admin-summary']);
@@ -816,6 +817,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'admin-api') return await handleAdminApi(supabase, req, res, anthropic);
     if (action === 'announcements-me') return res.json(await announcementsForUser(supabase, userId));
     if (action === 'flags-me') return res.json({ flags: await flagsForUser(supabase, userId) });
+    if (action === 'alerts-check') return res.json(await checkAlerts(supabase));
     if (action === 'ai-budget-check') return res.json(await checkBudget(supabase));
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));
     if (action === 'track') { try { await recordVisit(supabase, req); } catch { /* never block a page for analytics */ } return res.status(204).end(); }

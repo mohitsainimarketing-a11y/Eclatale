@@ -16,6 +16,9 @@ const RevenueScreen = React.lazy(() => import('./RevenueScreen'));
 const FlagsScreen = React.lazy(() => import('./FlagsScreen'));
 const PlansScreen = React.lazy(() => import('./PlansScreen'));
 const AnnouncementsScreen = React.lazy(() => import('./AnnouncementsScreen'));
+const UserHealthScreen = React.lazy(() => import('./InsightsScreens').then(m => ({ default: m.UserHealthScreen })));
+const SegmentsScreen = React.lazy(() => import('./InsightsScreens').then(m => ({ default: m.SegmentsScreen })));
+const CohortsScreen = React.lazy(() => import('./InsightsScreens').then(m => ({ default: m.CohortsScreen })));
 const AuditScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.AuditScreen })));
 
 type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' | 'error';
@@ -23,7 +26,7 @@ type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' |
 const NAV: { label: string; live: boolean }[] = [
   { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
   { label: 'System health', live: true }, { label: 'Emails', live: true }, { label: 'Newsletter', live: true },
-  { label: 'Traffic', live: true }, { label: 'Revenue', live: true }, { label: 'AI cost', live: true }, { label: 'Feature flags', live: true }, { label: 'Plans', live: true }, { label: 'Announcements', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
+  { label: 'Traffic', live: true }, { label: 'Revenue', live: true }, { label: 'AI cost', live: true }, { label: 'Feature flags', live: true }, { label: 'Plans', live: true }, { label: 'Announcements', live: true }, { label: 'Cohorts', live: true }, { label: 'Health scores', live: true }, { label: 'Segments', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
   { label: 'Audit log', live: true },
 ];
 
@@ -159,6 +162,9 @@ export default function AdminApp() {
             {section === 'Feature flags' && <FlagsScreen />}
             {section === 'Plans' && <PlansScreen />}
             {section === 'Announcements' && <AnnouncementsScreen />}
+            {section === 'Cohorts' && <CohortsScreen />}
+            {section === 'Health scores' && <UserHealthScreen />}
+            {section === 'Segments' && <SegmentsScreen />}
             {section === 'Users' && <UsersScreen />}
             {section === 'Publishing queue' && <QueueScreen />}
             {section === 'System health' && <HealthScreen />}

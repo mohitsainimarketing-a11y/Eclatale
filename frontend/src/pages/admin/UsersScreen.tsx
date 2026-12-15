@@ -4,7 +4,7 @@ import { useAdminList } from './useAdminList';
 import UserActions from './UserActions';
 import { Badge, Pager, State, Table, Td, Th } from './ui';
 
-function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
+export function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [rev, setRev] = useState(0);
   const { data, loading, error, reload } = useAdminList<any>('user-detail', { userId: id, rev });
   const [note, setNote] = useState(''); const [tag, setTag] = useState(''); const [msg, setMsg] = useState('');

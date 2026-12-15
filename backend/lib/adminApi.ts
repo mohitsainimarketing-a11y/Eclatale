@@ -7,6 +7,7 @@ import { subscribersList, campaignsList, campaignSave, campaignPreview, campaign
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
 import { revenueReport } from './adminRevenue';
+import { healthOverview, segmentsSummary, segmentMembers, cohorts } from './adminInsights';
 import { announcementsList, announcementSave, announcementDelete } from './adminAnnouncements';
 import { flagsList, flagSave, flagDelete, plansView } from './adminFlags';
 import Stripe from 'stripe';
@@ -252,6 +253,10 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'health-overview') return res.json(await healthOverview(supabase, body));
+    if (op === 'segments-summary') return res.json(await segmentsSummary(supabase));
+    if (op === 'segment-members') return res.json(await segmentMembers(supabase, ctx, body));
+    if (op === 'cohorts') return res.json(await cohorts(supabase, body));
     if (op === 'announcements-list') return res.json(await announcementsList(supabase));
     if (op === 'announcement-save') return res.json(await announcementSave(supabase, ctx, body));
     if (op === 'announcement-delete') return res.json(await announcementDelete(supabase, ctx, body));

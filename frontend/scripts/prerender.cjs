@@ -60,6 +60,28 @@ async function resolveChromium() {
     console.log(`[prerender] run() rejected (${e.message}); verifying actual output before deciding whether to fail the build`);
   }
 
+  // react-snap serves the build from http://localhost:45678 while it crawls, and
+  // the modulepreload links Vite injects at runtime are captured with that
+  // absolute origin. Make every such URL root-relative, then fail the build if
+  // any "localhost" is left anywhere in the output.
+  const LOCAL_ORIGIN = /https?:\/\/(localhost|127\.0\.0\.1):\d+/g;
+  const allFiles = fs.readdirSync(BUILD_DIR, { recursive: true }).map(f => path.join(BUILD_DIR, String(f))).filter(f => fs.statSync(f).isFile());
+  let rewritten = 0;
+  for (const file of allFiles.filter(f => f.endsWith('.html'))) {
+    const html = fs.readFileSync(file, 'utf8');
+    const fixed = html.replace(LOCAL_ORIGIN, '');
+    if (fixed !== html) { fs.writeFileSync(file, fixed); rewritten++; }
+  }
+  console.log(`[prerender] made asset URLs relative in ${rewritten} HTML files`);
+  // Third-party vendor chunks are skipped: react-router and supabase-js carry
+  // "localhost" as internal constants (a URL parsing base, a dev default, an
+  // allowed-hosts list). Those are never requested. Everything we write must be clean.
+  const leaks = allFiles.filter(f => /\.(html|js|css|json|txt|xml)$/.test(f) && !/[\\/]vendor-[^\\/]+\.js$/.test(f) && fs.readFileSync(f, 'utf8').includes('localhost'));
+  if (leaks.length) {
+    console.error(`[prerender] FAILED: "localhost" still present in: ${leaks.map(f => path.relative(BUILD_DIR, f)).join(', ')}`);
+    process.exit(1);
+  }
+
   const missing = REQUIRED_ROUTES.filter(r => !fs.existsSync(path.join(BUILD_DIR, r)));
   if (missing.length) {
     console.error(`[prerender] FAILED: missing expected prerendered files: ${missing.join(', ')}`);

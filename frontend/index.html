@@ -40,21 +40,32 @@
     <meta name="apple-mobile-web-app-title" content="Eclatale" />
     <meta name="mobile-web-app-capable" content="yes" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://suacpplgbqhupktlmhrt.supabase.co" crossorigin />
     <link rel="preconnect" href="https://api.eclatale.com" crossorigin />
     <link rel="dns-prefetch" href="https://api.eclatale.com" />
-    <!-- Non-blocking font: preload fires early, onload swaps rel to stylesheet -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" /></noscript>
+    <!-- Self-hosted variable font: one latin file covers every weight, including
+         the 800 hero heading, so this single preload is the hero font. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" crossorigin />
 
-    <!-- Google Tag Manager -->
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-      'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-      })(window,document,'script','dataLayer','GTM-5KKLQ9T7');</script>
+    <!-- Google Tag Manager (loads GA4 inside it). Deferred: it starts on the
+         first interaction, or 4 seconds after the page has loaded, so it never
+         competes with the first paint. Events pushed before then are queued. -->
+    <script>
+      (function(w,d){
+        w.dataLayer=w.dataLayer||[];
+        var started=false, evts=['pointerdown','keydown','scroll','touchstart'];
+        function start(){
+          if(started)return; started=true;
+          evts.forEach(function(e){w.removeEventListener(e,start,{passive:true});});
+          w.dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});
+          var j=d.createElement('script'); j.async=true;
+          j.src='https://www.googletagmanager.com/gtm.js?id=GTM-5KKLQ9T7';
+          d.head.appendChild(j);
+        }
+        evts.forEach(function(e){w.addEventListener(e,start,{passive:true,once:true});});
+        w.addEventListener('load',function(){setTimeout(start,4000);});
+      })(window,document);
+    </script>
     <!-- End Google Tag Manager -->
 
     <script type="application/ld+json">

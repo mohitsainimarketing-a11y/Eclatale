@@ -1,0 +1,96 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { VercelRequest } from '@vercel/node';
+import { checkAuthToken } from './verifyAuth';
+
+export type AccessRole = 'user' | 'admin' | 'support';
+
+export interface AdminContext {
+  userId: string;
+  role: 'admin' | 'support';
+  ip: string;
+  userAgent: string;
+}
+
+export type AdminAuthResult =
+  | { ok: true; ctx: AdminContext }
+  | { ok: false; status: number; code: string; message: string };
+
+/** Which roles may call which admin operation. Anything not listed is admin only. */
+export const OP_ROLES: Record<string, AccessRole[]> = {
+  me: ['admin', 'support'],
+  overview: ['admin', 'support'],
+  'audit-list': ['admin'],
+};
+
+/** Reads the authenticator assurance level from a token the server has already verified. */
+export function aalFromToken(token: string): string {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] || '', 'base64').toString('utf8'));
+    return String(payload.aal || 'aal1');
+  } catch {
+    return 'aal1';
+  }
+}
+
+export function clientIp(req: VercelRequest): string {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || String(req.headers['x-real-ip'] || '') || 'unknown';
+}
+
+// Best effort limiter, per server instance. Slows scripted abuse; not a security boundary on its own.
+const hits = new Map<string, number[]>();
+export function rateLimited(key: string, max = 60, windowMs = 60_000, now = Date.now()): boolean {
+  const recent = (hits.get(key) || []).filter(t => now - t < windowMs);
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 5000) for (const k of hits.keys()) { if (!(hits.get(k) || []).some(t => now - t < windowMs)) hits.delete(k); }
+  return recent.length > max;
+}
+
+/**
+ * Every admin call goes through here. It verifies the JWT with Supabase, reads the role from the
+ * database with the service role (never from anything the client sent), requires a second factor
+ * (aal2), and rate limits. Fails closed.
+ */
+export async function requireAdmin(
+  supabase: SupabaseClient,
+  req: VercelRequest,
+  op: string,
+  opts: { requireMfa?: boolean } = {},
+): Promise<AdminAuthResult> {
+  const allowed = OP_ROLES[op] || ['admin'];
+  const auth = await checkAuthToken(supabase, req);
+  if (!auth.verifiedUserId) return { ok: false, status: 401, code: 'unauthenticated', message: 'Please sign in again.' };
+
+  const ip = clientIp(req);
+  if (rateLimited(`admin:${auth.verifiedUserId}`) || rateLimited(`admin-ip:${ip}`, 200)) {
+    return { ok: false, status: 429, code: 'rate_limited', message: 'Too many requests. Slow down.' };
+  }
+
+  const { data: profile } = await supabase.from('profiles').select('access_role').eq('id', auth.verifiedUserId).maybeSingle();
+  const role = ((profile as any)?.access_role || 'user') as AccessRole;
+  // Same answer for "not an admin" and "no such page", so the admin area is not discoverable.
+  if (role === 'user' || !allowed.includes(role)) return { ok: false, status: 404, code: 'not_found', message: 'Not found' };
+
+  const token = String(req.headers.authorization || '').slice(7).trim();
+  if (opts.requireMfa !== false && aalFromToken(token) !== 'aal2') {
+    return { ok: false, status: 403, code: 'mfa_required', message: 'Two factor sign in is required for the admin area.' };
+  }
+
+  return { ok: true, ctx: { userId: auth.verifiedUserId, role: role as 'admin' | 'support', ip, userAgent: String(req.headers['user-agent'] || '').slice(0, 300) } };
+}
+
+/** Every admin write calls this. Failure to log blocks the action. */
+export async function logAdminAction(
+  supabase: SupabaseClient,
+  ctx: AdminContext,
+  action: string,
+  target?: { type?: string; id?: string },
+  details: Record<string, unknown> = {},
+): Promise<void> {
+  const { error } = await supabase.from('admin_audit_log').insert({
+    admin_id: ctx.userId, action, target_type: target?.type || null, target_id: target?.id || null,
+    details, ip: ctx.ip, user_agent: ctx.userAgent,
+  });
+  if (error) throw new Error(`Audit log write failed: ${error.message}`);
+}

@@ -267,6 +267,40 @@ export async function sendReengagement(
   });
 }
 
+/**
+ * Sends an already-rendered marketing email (HTML plus plain text) through the
+ * hello@ transport and logs it. Used by the Monday Brief, which builds its own
+ * body. The caller handles preference checks.
+ */
+export async function sendRenderedEmail(opts: {
+  userId: string; emailType: string; to: string; subject: string; html: string; text: string;
+  unsubscribeUrl: string;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const { transport, from } = getTransport('digest');
+  try {
+    await transport.sendMail({
+      from: `"Eclatale" <${from}>`, to: opts.to, subject: opts.subject, html: opts.html, text: opts.text,
+      headers: {
+        // One-click unsubscribe (RFC 8058), expected by Gmail and Yahoo for bulk senders.
+        'List-Unsubscribe': `<${opts.unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    });
+    await supabase.from('email_log').insert({ user_id: opts.userId, email_type: opts.emailType, sent_to: opts.to, status: 'sent', metadata: {} });
+    return { sent: true };
+  } catch (error: any) {
+    const reason = String(error?.message || error);
+    await supabase.from('email_log').insert({ user_id: opts.userId, email_type: opts.emailType, sent_to: opts.to, status: 'failed', metadata: { error: reason } });
+    return { sent: false, reason };
+  }
+}
+
+/** Wraps a body in the branded shell. footerHtml replaces the default footer lines. */
+export function renderInShell(subject: string, bodyHtml: string, footerHtml: string): string {
+  return fillTemplate(loadFile('_shell.html'), { subject, BODY: bodyHtml, UNSUB_LINE: '', FOOTER_OVERRIDE: footerHtml })
+    .replace(/<!-- DEFAULT_FOOTER -->[\s\S]*?<!-- \/DEFAULT_FOOTER -->/, () => '');
+}
+
 function escapeHtml(s: string): string {
   return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 }

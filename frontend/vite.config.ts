@@ -90,17 +90,19 @@ export default defineConfig(({ mode }) => {
       // it separate means it is cached independently of every other change.
       rollupOptions: {
         output: {
+          // Match exact package folders. A loose 'node_modules/react' test also
+          // caught recharts' own React helpers (react-smooth, react-is and others),
+          // which tied the charts chunk to the shared React chunk and made every
+          // page, including the homepage, download recharts. Recharts is not
+          // listed here: Rollup keeps it with the only page that uses it.
           manualChunks(id) {
-            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/react-router') || id.includes('node_modules/scheduler')) {
+            if (/node_modules[/](react|react-dom|react-router|react-router-dom|scheduler)[/]/.test(id)) {
               return 'vendor-react';
             }
-            if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-') || id.includes('node_modules/victory-') || id.includes('node_modules/d3')) {
-              return 'vendor-charts';
-            }
-            if (id.includes('node_modules/@supabase')) {
+            if (/node_modules[/]@supabase[/]/.test(id)) {
               return 'vendor-supabase';
             }
-            if (id.includes('node_modules/lucide-react')) {
+            if (/node_modules[/]lucide-react[/]/.test(id)) {
               return 'vendor-icons';
             }
           },

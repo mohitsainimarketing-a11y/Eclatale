@@ -1,26 +1,29 @@
 import React from 'react';
+import { lazyRoute, PreloadableComponent } from '../../lib/lazyRoute';
 import { useParams, Navigate } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import ToolShell from './ToolShell';
 import { getTool } from './config';
-import HookGenerator from './HookGenerator';
-import PostGenerator from './PostGenerator';
-import HeadlineAnalyzer from './HeadlineAnalyzer';
-import ViralScoreChecker from './ViralScoreChecker';
-import EngagementCalculator from './EngagementCalculator';
-import ReadabilityChecker from './ReadabilityChecker';
-import AboutGenerator from './AboutGenerator';
-import CtaGenerator from './CtaGenerator';
-import PostLengthAnalyzer from './PostLengthAnalyzer';
-import LinkedInPostAnalyzer from './LinkedInPostAnalyzer';
-import CommentGenerator from './CommentGenerator';
-import LinkedInDMWriter from './LinkedInDMWriter';
-import HashtagGenerator from './HashtagGenerator';
-import ContentSeriesGenerator from './ContentSeriesGenerator';
-import JobFitAnalyzer from './JobFitAnalyzer';
-import GitHubToLinkedIn from './GitHubToLinkedIn';
 
-const COMPONENTS: Record<string, React.ComponentType> = {
+const TOOL_FALLBACK = <div className="min-h-[240px]" />;
+const HookGenerator = lazyRoute(() => import('./HookGenerator'), TOOL_FALLBACK);
+const PostGenerator = lazyRoute(() => import('./PostGenerator'), TOOL_FALLBACK);
+const HeadlineAnalyzer = lazyRoute(() => import('./HeadlineAnalyzer'), TOOL_FALLBACK);
+const ViralScoreChecker = lazyRoute(() => import('./ViralScoreChecker'), TOOL_FALLBACK);
+const EngagementCalculator = lazyRoute(() => import('./EngagementCalculator'), TOOL_FALLBACK);
+const ReadabilityChecker = lazyRoute(() => import('./ReadabilityChecker'), TOOL_FALLBACK);
+const AboutGenerator = lazyRoute(() => import('./AboutGenerator'), TOOL_FALLBACK);
+const CtaGenerator = lazyRoute(() => import('./CtaGenerator'), TOOL_FALLBACK);
+const PostLengthAnalyzer = lazyRoute(() => import('./PostLengthAnalyzer'), TOOL_FALLBACK);
+const LinkedInPostAnalyzer = lazyRoute(() => import('./LinkedInPostAnalyzer'), TOOL_FALLBACK);
+const CommentGenerator = lazyRoute(() => import('./CommentGenerator'), TOOL_FALLBACK);
+const LinkedInDMWriter = lazyRoute(() => import('./LinkedInDMWriter'), TOOL_FALLBACK);
+const HashtagGenerator = lazyRoute(() => import('./HashtagGenerator'), TOOL_FALLBACK);
+const ContentSeriesGenerator = lazyRoute(() => import('./ContentSeriesGenerator'), TOOL_FALLBACK);
+const JobFitAnalyzer = lazyRoute(() => import('./JobFitAnalyzer'), TOOL_FALLBACK);
+const GitHubToLinkedIn = lazyRoute(() => import('./GitHubToLinkedIn'), TOOL_FALLBACK);
+
+const COMPONENTS: Record<string, PreloadableComponent<{}>> = {
   'hook-generator': HookGenerator,
   'post-generator': PostGenerator,
   'headline-analyzer': HeadlineAnalyzer,
@@ -38,6 +41,11 @@ const COMPONENTS: Record<string, React.ComponentType> = {
   'job-fit-analyzer': JobFitAnalyzer,
   'github-to-linkedin': GitHubToLinkedIn,
 };
+
+/** Loads one tool's code ahead of hydration (called from App's preloadRoute). */
+export function preloadTool(slug: string): Promise<void> {
+  return COMPONENTS[slug]?.preload() ?? Promise.resolve();
+}
 
 export default function ToolPage() {
   const { toolSlug } = useParams<{ toolSlug: string }>();

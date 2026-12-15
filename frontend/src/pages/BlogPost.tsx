@@ -162,7 +162,7 @@ export default function BlogPost() {
               </div>
             </div>
           </div>
-          <ShareButtons title={post.title} url={typeof window !== 'undefined' ? window.location.href : `https://eclatale.com/blog/${post.slug}`} />
+          <ShareButtons title={post.title} url={`https://eclatale.com/blog/${post.slug}`} />
         </div>
 
         <div className="prose-content space-y-5">
@@ -216,7 +216,7 @@ export default function BlogPost() {
         {post.guideSlug && <GuideCTA guideSlug={post.guideSlug} onDownload={handleDownload} />}
 
         <div className="mt-10">
-          <ShareButtons title={post.title} url={typeof window !== 'undefined' ? window.location.href : `https://eclatale.com/blog/${post.slug}`} />
+          <ShareButtons title={post.title} url={`https://eclatale.com/blog/${post.slug}`} />
         </div>
 
         <div className="mt-12 card gradient-primary p-8 md:p-10 text-center relative overflow-hidden">

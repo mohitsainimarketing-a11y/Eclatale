@@ -1,44 +1,10 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { initAnalytics, trackEvent } from './lib/analytics';
-import AriaWidget from './components/AriaWidget';
 import CommandPalette from './components/CommandPalette';
 import { SidebarProvider } from './contexts/SidebarContext';
 import { ToastProvider } from './contexts/ToastContext';
-
-const Landing = lazy(() => import('./pages/Landing'));
-const Auth = lazy(() => import('./pages/auth'));
-const AuthCallback = lazy(() => import('./pages/AuthCallback'));
-const Onboarding = lazy(() => import('./pages/Onboarding'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const CreatePost = lazy(() => import('./pages/CreatePost'));
-const CreateTalk = lazy(() => import('./pages/CreateTalk'));
-const CreateResource = lazy(() => import('./pages/CreateResource'));
-const History = lazy(() => import('./pages/History'));
-const Schedule = lazy(() => import('./pages/Schedule'));
-const LinkedInFinish = lazy(() => import('./pages/LinkedInFinish'));
-const PersonaSetup = lazy(() => import('./pages/PersonaSetup'));
-const Settings = lazy(() => import('./pages/Settings'));
-const CreateVisual = lazy(() => import('./pages/CreateVisual'));
-const Intelligence = lazy(() => import('./pages/Intelligence'));
-const Pricing = lazy(() => import('./pages/Pricing'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
-const TermsOfService = lazy(() => import('./pages/TermsOfService'));
-const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
-const Contact = lazy(() => import('./pages/Contact'));
-const Blog = lazy(() => import('./pages/Blog'));
-const BlogPost = lazy(() => import('./pages/BlogPost'));
-const Unsubscribe = lazy(() => import('./pages/Unsubscribe'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
-const NotFound = lazy(() => import('./pages/NotFound'));
-const ToolsHub = lazy(() => import('./pages/tools/ToolsHub'));
-const ToolPage = lazy(() => import('./pages/tools/ToolPage'));
-const Discover = lazy(() => import('./pages/Discover'));
-const Ideas = lazy(() => import('./pages/Ideas'));
-const CalendarPage = lazy(() => import('./pages/Calendar'));
-const BrandBrain = lazy(() => import('./pages/BrandBrain'));
-const Resources = lazy(() => import('./pages/Resources'));
-const Leads = lazy(() => import('./pages/Leads'));
+import { lazyRoute } from './lib/lazyRoute';
 
 function PageLoader() {
   return (
@@ -49,6 +15,76 @@ function PageLoader() {
       </div>
     </div>
   );
+}
+
+// Loaded only on the pages that show it, so marketing pages never download it.
+const AriaWidget = lazy(() => import('./components/AriaWidget'));
+const ARIA_ROUTES = ['/dashboard', '/history', '/persona-setup', '/settings', '/create-visual', '/intelligence', '/pricing', '/onboarding'];
+
+const Landing = lazyRoute(() => import('./pages/Landing'), <PageLoader />);
+const Auth = lazyRoute(() => import('./pages/auth'), <PageLoader />);
+const AuthCallback = lazyRoute(() => import('./pages/AuthCallback'), <PageLoader />);
+const Onboarding = lazyRoute(() => import('./pages/Onboarding'), <PageLoader />);
+const Dashboard = lazyRoute(() => import('./pages/Dashboard'), <PageLoader />);
+const CreatePost = lazyRoute(() => import('./pages/CreatePost'), <PageLoader />);
+const CreateTalk = lazyRoute(() => import('./pages/CreateTalk'), <PageLoader />);
+const CreateResource = lazyRoute(() => import('./pages/CreateResource'), <PageLoader />);
+const History = lazyRoute(() => import('./pages/History'), <PageLoader />);
+const Schedule = lazyRoute(() => import('./pages/Schedule'), <PageLoader />);
+const LinkedInFinish = lazyRoute(() => import('./pages/LinkedInFinish'), <PageLoader />);
+const PersonaSetup = lazyRoute(() => import('./pages/PersonaSetup'), <PageLoader />);
+const Settings = lazyRoute(() => import('./pages/Settings'), <PageLoader />);
+const CreateVisual = lazyRoute(() => import('./pages/CreateVisual'), <PageLoader />);
+const Intelligence = lazyRoute(() => import('./pages/Intelligence'), <PageLoader />);
+const Pricing = lazyRoute(() => import('./pages/Pricing'), <PageLoader />);
+const PrivacyPolicy = lazyRoute(() => import('./pages/PrivacyPolicy'), <PageLoader />);
+const TermsOfService = lazyRoute(() => import('./pages/TermsOfService'), <PageLoader />);
+const RefundPolicy = lazyRoute(() => import('./pages/RefundPolicy'), <PageLoader />);
+const Contact = lazyRoute(() => import('./pages/Contact'), <PageLoader />);
+const Blog = lazyRoute(() => import('./pages/Blog'), <PageLoader />);
+const BlogPost = lazyRoute(() => import('./pages/BlogPost'), <PageLoader />);
+const Unsubscribe = lazyRoute(() => import('./pages/Unsubscribe'), <PageLoader />);
+const ResetPassword = lazyRoute(() => import('./pages/ResetPassword'), <PageLoader />);
+const NotFound = lazyRoute(() => import('./pages/NotFound'), <PageLoader />);
+const ToolsHub = lazyRoute(() => import('./pages/tools/ToolsHub'), <PageLoader />);
+const ToolPage = lazyRoute(() => import('./pages/tools/ToolPage'), <PageLoader />);
+const Discover = lazyRoute(() => import('./pages/Discover'), <PageLoader />);
+const Ideas = lazyRoute(() => import('./pages/Ideas'), <PageLoader />);
+const CalendarPage = lazyRoute(() => import('./pages/Calendar'), <PageLoader />);
+const BrandBrain = lazyRoute(() => import('./pages/BrandBrain'), <PageLoader />);
+const Resources = lazyRoute(() => import('./pages/Resources'), <PageLoader />);
+const Leads = lazyRoute(() => import('./pages/Leads'), <PageLoader />);
+const AdminBrief = lazyRoute(() => import('./pages/AdminBrief'), <PageLoader />);
+const AdminApp = lazyRoute(() => import('./pages/admin/AdminApp'), <PageLoader />);
+
+/**
+ * Loads the code for the page at this URL before a prerendered page is
+ * hydrated (see lib/lazyRoute.tsx). Covers every route react-snap prerenders.
+ */
+export async function preloadRoute(pathname: string): Promise<void> {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  const exact: Record<string, { preload: () => Promise<void> }> = {
+    '/': Landing, '/pricing': Pricing, '/signup': Auth, '/login': Auth, '/resources': Resources,
+    '/privacy': PrivacyPolicy, '/terms': TermsOfService, '/refund-policy': RefundPolicy,
+    '/contact': Contact, '/tools': ToolsHub, '/blog': Blog,
+  };
+  if (exact[path]) return exact[path].preload();
+  if (path.startsWith('/blog/')) return BlogPost.preload();
+  if (path.startsWith('/tools/')) {
+    await ToolPage.preload();
+    const { preloadTool } = await import('./pages/tools/ToolPage');
+    return preloadTool(path.slice('/tools/'.length));
+  }
+}
+
+
+function LazyAria() {
+  const { pathname } = useLocation();
+  // Mounted only after hydration, so the prerendered HTML always matches.
+  const [mounted, setMounted] = React.useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  if (!mounted || !ARIA_ROUTES.some(r => pathname.startsWith(r))) return null;
+  return <Suspense fallback={null}><AriaWidget /></Suspense>;
 }
 
 function PageViewTracker() {
@@ -83,10 +119,9 @@ function App() {
       <ToastProvider>
       <SidebarProvider>
       <PageViewTracker />
-      <AriaWidget />
+      <LazyAria />
       <CommandPalette />
-      <Suspense fallback={<PageLoader />}>
-        <Routes>
+      <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/signup" element={<Auth />} />
           <Route path="/login" element={<Auth defaultIsLogin />} />
@@ -123,9 +158,10 @@ function App() {
           <Route path="/tools" element={<ToolsHub />} />
           <Route path="/tools/:toolSlug" element={<ToolPage />} />
           <Route path="/leads" element={<Leads />} />
+          <Route path="/admin/brief" element={<AdminBrief />} />
+          <Route path="/admin" element={<AdminApp />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </Suspense>
       </SidebarProvider>
       </ToastProvider>
     </Router>

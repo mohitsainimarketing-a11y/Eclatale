@@ -27,12 +27,15 @@ export interface AccuracyResult {
   isOpinionBased: boolean;
 }
 
-export async function runFactualAccuracyCheck(anthropic: Anthropic, postContent: string): Promise<AccuracyResult> {
+export async function runFactualAccuracyCheck(
+  anthropic: Anthropic, postContent: string,
+  opts: { model?: string; maxSearches?: number } = {},
+): Promise<AccuracyResult> {
   const message = await anthropic.messages.create({
-    model: MODELS.sonnet,
+    model: opts.model || MODELS.sonnet,
     max_tokens: 1200,
     system: `${getDateContext()}\n\nYou are a fact-checker for social media content. Use web search to verify specific, checkable claims.`,
-    tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+    tools: [{ type: 'web_search_20250305', name: 'web_search', ...(opts.maxSearches ? { max_uses: opts.maxSearches } : {}) }],
     messages: [{
       role: 'user',
       content: `Read this LinkedIn post. Identify ONLY hard factual claims: specific statistics, named studies, attributed quotes, regulatory facts, or specific dated events. DO NOT flag professional opinions, personal observations, industry perspectives, or general statements as factual claims requiring verification.\n\nPost:\n\n${postContent}\n\nFor each hard factual claim found, verify using web search and mark as:\n- Verified (include the source URL)\n- Unverifiable (opinion presented as fact, so suggest rewording as personal perspective)\n- False (contradicted by credible sources)\n\nIf no hard factual claims exist (post is opinion/perspective-based), return { "overallAccuracyScore": 95, "claims": [], "summary": "Opinion-based post with no specific facts to verify", "isOpinionBased": true }.\n\nReturn ONLY a JSON object (after any research): { "overallAccuracyScore": 0-100, "claims": [{ "claim": "text", "status": "Verified|Unverifiable|False", "note": "one sentence", "sourceUrl": "URL if Verified, omit otherwise" }], "summary": "one sentence plain English summary", "isOpinionBased": boolean }\n\n${NO_DASH_RULE}`,

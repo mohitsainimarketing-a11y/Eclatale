@@ -4,18 +4,13 @@ import {
   Check, Shield, Lock, AudioWaveform, ShieldCheck, LineChart,
   ThumbsUp, MessageSquare, Repeat2, Eye, EyeOff,
 } from 'lucide-react';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabase } from '../lib/getSupabase';
 import { trackEvent } from '../lib/analytics';
-import { apiFetch } from '../lib/apiFetch';
+import { apiBeacon } from '../lib/apiFetch';
 import { loadGoogleIdentityScript, generateNonce } from '../lib/googleIdentity';
 import { writePendingDemo } from '../lib/pendingDemo';
 import NewsletterSignup from '../components/NewsletterSignup';
 import Seo from '../components/Seo';
-
-const supabase = createClient(
-  process.env.REACT_APP_SUPABASE_URL!,
-  process.env.REACT_APP_SUPABASE_ANON_KEY!
-);
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
 // Empty until the Google Cloud OAuth client lists eclatale.com as an origin,
@@ -135,6 +130,7 @@ function SignupModal({ topic, style, onClose }: { topic: string; style: string; 
   // a returning user goes straight to /create, which picks up the pending
   // topic and starts writing it.
   const routeAfterAuth = async (userId: string) => {
+    const supabase = await getSupabase();
     const { data: profile } = await supabase
       .from('profiles')
       .select('role, domain, goals')
@@ -148,6 +144,7 @@ function SignupModal({ topic, style, onClose }: { topic: string; style: string; 
     setGoogleLoading(true);
     setError('');
     try {
+      const supabase = await getSupabase();
       const { data, error: authErr } = await supabase.auth.signInWithIdToken({
         provider: 'google',
         token: response.credential,
@@ -157,11 +154,7 @@ function SignupModal({ topic, style, onClose }: { topic: string; style: string; 
       if (!data.user) throw new Error('Could not sign in with Google.');
       trackEvent('begin_signup', { location: 'demo_modal_google' });
       // Idempotent server-side (guards on welcome_email_sent).
-      apiFetch(`${API_URL}/api/email/send-welcome`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: data.user.id }),
-      }).catch(() => {});
+      await apiBeacon(`${API_URL}/api/email/send-welcome`, { userId: data.user.id });
       await routeAfterAuth(data.user.id);
     } catch (err: any) {
       setError(err.message || 'Google sign-in failed.');
@@ -199,6 +192,7 @@ function SignupModal({ topic, style, onClose }: { topic: string; style: string; 
   const handleGoogleFallback = async () => {
     setGoogleLoading(true);
     setError('');
+    const supabase = await getSupabase();
     const { error: authErr } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: 'https://eclatale.com/auth/callback' },
@@ -218,6 +212,7 @@ function SignupModal({ topic, style, onClose }: { topic: string; style: string; 
     }
     setLoading(true);
     setError('');
+    const supabase = await getSupabase();
     const { error: authErr } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password });
     if (authErr) {
       setError(authErr.message);

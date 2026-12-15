@@ -367,7 +367,7 @@ export default function BrandBrain() {
           </div>
 
           {/* Tab bar */}
-          <div className="flex gap-1 p-1 bg-white border border-[rgba(124,92,252,0.1)] rounded-xl mb-8 w-fit overflow-x-auto">
+          <div className="flex gap-1 p-1 bg-white border border-[rgba(124,92,252,0.1)] rounded-xl mb-8 w-fit max-w-full overflow-x-auto">
             {TABS.map(t => (
               <button key={t.id} onClick={() => setTab(t.id)}
                 className={`flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg transition-all whitespace-nowrap ${

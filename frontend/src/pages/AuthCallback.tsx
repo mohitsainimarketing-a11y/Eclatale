@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { AlertCircle } from 'lucide-react';
-import { apiFetch } from '../lib/apiFetch';
+import { apiBeacon } from '../lib/apiFetch';
 import { hasPendingDemo } from '../lib/pendingDemo';
 
 const supabase = createClient(
@@ -56,13 +56,9 @@ export default function AuthCallback() {
           .eq('id', userData.user.id)
           .single();
 
-        // Fire-and-forget: send-welcome is idempotent (checks welcome_email_sent),
-        // safe to call on every confirmation callback without awaiting the result.
-        apiFetch(`${API_URL}/api/email/send-welcome`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: userData.user.id }),
-        }).catch(() => {});
+        // send-welcome is idempotent (checks welcome_email_sent), safe to call
+        // on every confirmation. Awaited so the redirect below cannot cancel it.
+        await apiBeacon(`${API_URL}/api/email/send-welcome`, { userId: userData.user.id });
 
         const hasProfile = !!(profile?.role && profile?.domain && profile?.goals?.length);
         // A homepage-demo signup is owed the post they asked for, so send an

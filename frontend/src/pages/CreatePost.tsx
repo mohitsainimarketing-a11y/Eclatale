@@ -111,7 +111,8 @@ export default function CreatePost() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const editPostId = params.get('postId');
+    // ?draft= comes from Monday Brief email buttons; same as ?postId=.
+    const editPostId = params.get('postId') || params.get('draft');
 
     supabase.auth.getUser().then(async ({ data }) => {
       const u = data.user;

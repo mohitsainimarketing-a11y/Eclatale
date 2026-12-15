@@ -456,6 +456,49 @@ function AllPostsTab({ userId }: { userId: string }) {
 
 type CalTab = 'posts' | 'calendar';
 
+/**
+ * Opened from a "Fill Wed" button in the Monday Brief: three ideas for that
+ * day, taken from the stories in that email. Each opens /create on the topic.
+ */
+function BriefDayIdeas() {
+  const [state] = useState(() => {
+    const p = new URLSearchParams(window.location.search);
+    return { day: p.get('day') || '', brief: p.get('brief') || '' };
+  });
+  const [ideas, setIdeas] = useState<{ id: string; title: string; summary: string; source: string }[] | null>(null);
+
+  useEffect(() => {
+    if (!state.brief) return;
+    apiFetch(`${API_URL}/api/monday-brief/day-ideas?send=${encodeURIComponent(state.brief)}`)
+      .then(r => r.json()).then(d => setIdeas(Array.isArray(d.ideas) ? d.ideas : []))
+      .catch(() => setIdeas([]));
+  }, [state.brief]);
+
+  if (!state.brief || !ideas?.length) return null;
+  const dayLabel = /^\d{4}-\d{2}-\d{2}$/.test(state.day)
+    ? new Date(`${state.day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+    : 'this week';
+
+  return (
+    <div className="card p-5 mb-6 border border-[rgba(124,92,252,0.15)]">
+      <p className="text-xs font-bold uppercase tracking-wider text-brand-purple mb-1">From your Monday Brief</p>
+      <h2 className="text-lg font-extrabold text-brand-dark mb-4">3 ideas for {dayLabel}</h2>
+      <div className="space-y-3">
+        {ideas.map(idea => (
+          <div key={idea.id} className="rounded-xl bg-[rgba(124,92,252,0.04)] p-4">
+            <p className="text-sm font-bold text-brand-dark">{idea.title}</p>
+            <p className="text-sm text-brand-muted mt-1">{idea.summary}</p>
+            <div className="flex items-center justify-between gap-3 mt-3">
+              <span className="text-xs text-brand-muted">{idea.source}</span>
+              <a href={`/create?topic=${encodeURIComponent(`My take on: ${idea.title}`)}`} className="btn-primary text-xs !py-2 !px-4 flex-shrink-0">Draft this</a>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function CalendarPage() {
   const [tab, setTab] = useState<CalTab>(() => {
     if (typeof window === 'undefined') return 'posts';
@@ -509,6 +552,7 @@ export default function CalendarPage() {
             <div className="space-y-4">{[1, 2, 3].map(i => <div key={i} className="skeleton h-32 w-full" />)}</div>
           ) : (
             <>
+              {tab === 'calendar' && <BriefDayIdeas />}
               {tab === 'posts'    && <AllPostsTab userId={userId} />}
               {tab === 'calendar' && <ApprovalCalendar userId={userId} />}
             </>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Minus, Zap, ChevronDown, ArrowLeft, Loader2, ShieldCheck, Clock, MessageCircle } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
+import { getSupabase } from '../lib/getSupabase';
 import { trackEvent } from '../lib/analytics';
 import { apiFetch } from '../lib/apiFetch';
 import Seo from '../components/Seo';
@@ -98,6 +98,7 @@ export default function Pricing() {
 
   const handleStartTrial = async () => {
     setError('');
+    const supabase = await getSupabase();
     const { data } = await supabase.auth.getUser();
     if (!data.user) {
       trackEvent('pricing_trial_click_logged_out');

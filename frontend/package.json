@@ -38,7 +38,7 @@
       "--disable-setuid-sandbox"
     ],
     "skipThirdPartyRequests": true,
-    "crawl": true,
+    "crawl": false,
     "inlineCss": false,
     "include": [
       "/",
@@ -85,10 +85,7 @@
       "/blog/linkedin-for-marketing-leaders",
       "/blog/linkedin-ai-tools-comparison-2026"
     ],
-    "minifyHtml": {
-      "collapseWhitespace": false,
-      "removeComments": false
-    }
+    "minifyHtml": false
   },
   "browserslist": {
     "production": [

@@ -56,12 +56,19 @@
     { "source": "/api/leads/update", "destination": "/api/intelligence?action=update-lead" },
     { "source": "/api/linkedin/publish", "destination": "/api/linkedin/publish" },
     { "source": "/api/linkedin/status", "destination": "/api/linkedin/status" },
+    { "source": "/api/e/a", "destination": "/api/intelligence?action=e-act" },
+    { "source": "/api/e/o", "destination": "/api/intelligence?action=e-open" },
+    { "source": "/api/e/c", "destination": "/api/intelligence?action=e-click" },
+    { "source": "/api/monday-brief/prepare", "destination": "/api/intelligence?action=monday-brief-prepare" },
+    { "source": "/api/monday-brief/send-due", "destination": "/api/intelligence?action=monday-brief-send" },
+    { "source": "/api/monday-brief/day-ideas", "destination": "/api/intelligence?action=brief-day-ideas" },
+    { "source": "/api/admin/api", "destination": "/api/intelligence?action=admin-api" },
+    { "source": "/api/admin/brief-summary", "destination": "/api/intelligence?action=brief-admin-summary" },
+    { "source": "/api/admin/monday-brief-send-one", "destination": "/api/intelligence?action=monday-brief-send-one" },
     { "source": "/api/(.*)", "destination": "/api/$1" }
   ],
   "crons": [
-    { "path": "/api/weekly-digest-cron", "schedule": "0 13 * * 1" },
     { "path": "/api/reengagement-cron", "schedule": "0 9 * * *" },
-    { "path": "/api/schedule/publish-due", "schedule": "0 9 * * *" },
-    { "path": "/api/weekly-industry-briefing-cron", "schedule": "0 7 * * 1" }
+    { "path": "/api/schedule/publish-due", "schedule": "0 9 * * *" }
   ]
 }

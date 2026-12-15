@@ -7,6 +7,7 @@ const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim(
 
 const TYPE_LABELS: Record<string, string> = {
   notif_weekly_digest: 'weekly digest',
+  notif_weekly_brief: 'Monday Brief',
   notif_post_reminders: 're-engagement',
   digest: 'weekly digest',
   reengagement: 're-engagement',

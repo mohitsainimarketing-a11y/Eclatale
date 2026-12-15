@@ -41,7 +41,10 @@ const SECTIONS: { id: Section; label: string; icon: React.ReactNode }[] = [
 export default function Settings() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState('');
-  const [section, setSection] = useState<Section>('profile');
+  const [section, setSection] = useState<Section>(() => {
+    const tab = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('tab');
+    return tab === 'notifications' ? 'notifications' : 'profile';
+  });
   const [loading, setLoading] = useState(true);
 
   // Profile state
@@ -85,10 +88,9 @@ export default function Settings() {
   const [linkedinDisconnecting, setLinkedinDisconnecting] = useState(false);
 
   // Notifications state (persisted best-effort to profiles)
-  const [notifDigest, setNotifDigest] = useState(true);
+  const [notifBrief, setNotifBrief] = useState(true);
   const [notifReminders, setNotifReminders] = useState(true);
   const [notifPublish, setNotifPublish] = useState(true);
-  const [notifBriefing, setNotifBriefing] = useState(true);
   const [notifSaved, setNotifSaved] = useState(false);
 
   // Persist a notification preference. Guarded so a missing column can't break Settings.
@@ -223,14 +225,13 @@ export default function Settings() {
     try {
       const { data: notifRow } = await supabase
         .from('profiles')
-        .select('notif_weekly_digest, notif_post_reminders, notif_publish_confirm, notif_industry_briefing')
+        .select('notif_weekly_brief, notif_post_reminders, notif_publish_confirm')
         .eq('id', uid)
         .maybeSingle();
       if (notifRow) {
-        if (typeof notifRow.notif_weekly_digest === 'boolean') setNotifDigest(notifRow.notif_weekly_digest);
+        if (typeof (notifRow as any).notif_weekly_brief === 'boolean') setNotifBrief((notifRow as any).notif_weekly_brief);
         if (typeof notifRow.notif_post_reminders === 'boolean') setNotifReminders(notifRow.notif_post_reminders);
         if (typeof notifRow.notif_publish_confirm === 'boolean') setNotifPublish(notifRow.notif_publish_confirm);
-        if (typeof (notifRow as any).notif_industry_briefing === 'boolean') setNotifBriefing((notifRow as any).notif_industry_briefing);
       }
     } catch { /* columns not present yet */ }
 
@@ -1087,10 +1088,9 @@ export default function Settings() {
 
                 <div className="card p-6 space-y-5">
                   {[
-                    { label: 'Weekly email digest', desc: 'A personalized Monday summary with your stats and 3 fresh topic ideas', value: notifDigest, set: setNotifDigest, col: 'notif_weekly_digest' },
+                    { label: 'The Monday Brief', desc: 'Monday 8am: 3 stories from your industry, a verified stat and a hook, each one tap from a draft', value: notifBrief, set: setNotifBrief, col: 'notif_weekly_brief' },
                     { label: 'Post reminders', desc: 'Gentle nudge when you haven\'t posted in a while', value: notifReminders, set: setNotifReminders, col: 'notif_post_reminders' },
                     { label: 'Publish confirmations', desc: 'Email confirmation when a post is published to LinkedIn', value: notifPublish, set: setNotifPublish, col: 'notif_publish_confirm' },
-                    { label: 'Weekly intelligence briefing', desc: "What's working in your industry this week, plus your personal stats and 3 fresh angles", value: notifBriefing, set: setNotifBriefing, col: 'notif_industry_briefing' },
                   ].map((n, i) => (
                     <div key={i} className="flex items-center justify-between">
                       <div>

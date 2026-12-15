@@ -40,23 +40,28 @@ import { getHookLibrary } from '../lib/hookLibrary';
 import { createAngles, ANGLE_STYLE_META } from '../lib/angles';
 import { sendBriefingToUser, weeklyIndustryBriefingCron, buildBriefingData } from '../lib/weeklyBriefing';
 import { MODELS } from '../lib/models';
+import { prepareAllClusters, sendDueBriefs, sendBriefToUser, localNow, upcomingMondayUtc } from '../lib/mondayBrief';
+import { handleEmailAction, handleOpen, handleClick, dayIdeas, adminSummary, sendStoryReengagement } from '../lib/briefActions';
+import { handleAdminApi } from '../lib/adminApi';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
 // Base64-encoded PDF/DOCX uploads (resource-upload action) can exceed the
 // default 4.5mb body limit, so raise it for this multiplexed function.
-export const config = { maxDuration: 60, api: { bodyParser: { sizeLimit: '15mb' } } };
+export const config = { maxDuration: 300, api: { bodyParser: { sizeLimit: '15mb' } } };
 
 // Open to anyone (the free tools, the landing page demo and email links).
-const PUBLIC_ACTIONS = new Set(['unsubscribe', 'newsletter-subscribe', 'demo-lead', 'tools-generate']);
+const PUBLIC_ACTIONS = new Set(['unsubscribe', 'newsletter-subscribe', 'demo-lead', 'tools-generate', 'e-act', 'e-open', 'e-click', 'admin-api']); // admin-api does its own JWT, role and MFA check
 // Run by the schedulers, with CRON_SECRET.
 const CRON_ACTIONS = new Set([
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
-  'streak-risk-cron', 'publish-scheduled-posts',
+  'streak-risk-cron', 'publish-scheduled-posts', 'monday-brief-prepare', 'monday-brief-send',
+  // Operator test send, run from the database with the vaulted scheduler secret.
+  'monday-brief-send-one',
 ]);
 // Run by the operator, with ADMIN_SECRET.
-const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing']);
+const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing', 'brief-admin-summary']);
 const SECRET_ACTIONS = new Set([...CRON_ACTIONS, ...ADMIN_ACTIONS]);
 
 function parseJsonObject(text: string): any {
@@ -488,6 +493,13 @@ async function handleSendReengagement(userId: string) {
   const { email, firstName } = await getProfileEmail(userId);
   if (!email) return { ok: false, error: 'No email found for user' };
 
+  // Day 14 and later: lead with this week's top story and a drafted take.
+  // Falls back to the standard email when no verified story is available.
+  if (daysInactive >= 14) {
+    const story = await sendStoryReengagement(anthropic, supabase, userId, email, firstName).catch(() => null);
+    if (story) return { ok: true, variant: 'story', ...story };
+  }
+
   const { data: allPosts } = await supabase.from('posts').select('created_at').eq('user_id', userId).order('created_at', { ascending: false });
   const growthScore = Math.min(100, Math.round((allPosts?.length || 0) * 4));
   const result = await sendReengagement(userId, email, firstName, {
@@ -661,6 +673,8 @@ async function handleUnsubscribe(token: string, type: string) {
     notif_weekly_digest: 'notif_weekly_digest',
     notif_post_reminders: 'notif_post_reminders',
     notif_industry_briefing: 'notif_industry_briefing',
+    notif_weekly_brief: 'notif_weekly_brief',
+    weekly_brief: 'notif_weekly_brief',
     digest: 'notif_weekly_digest',
     reengagement: 'notif_post_reminders',
     industry_briefing: 'notif_industry_briefing',
@@ -724,10 +738,11 @@ async function pushSubscribe(userId: string, subscription: any) {
 async function getEmailPreferences(userId: string) {
   const { data } = await supabase
     .from('profiles')
-    .select('notif_weekly_digest, notif_post_reminders, notif_publish_confirm')
+    .select('notif_weekly_digest, notif_post_reminders, notif_publish_confirm, notif_weekly_brief')
     .eq('id', userId)
     .maybeSingle();
   return {
+    weeklyBrief: (data as any)?.notif_weekly_brief !== false,
     digest: data?.notif_weekly_digest !== false,
     reengagement: data?.notif_post_reminders !== false,
     publishConfirm: data?.notif_publish_confirm !== false,
@@ -736,6 +751,7 @@ async function getEmailPreferences(userId: string) {
 
 async function updateEmailPreferences(userId: string, updates: Record<string, boolean>) {
   const patch: Record<string, boolean> = {};
+  if ('weeklyBrief' in updates) patch.notif_weekly_brief = updates.weeklyBrief;
   if ('digest' in updates) patch.notif_weekly_digest = updates.digest;
   if ('reengagement' in updates) patch.notif_post_reminders = updates.reengagement;
   if ('publishConfirm' in updates) patch.notif_publish_confirm = updates.publishConfirm;
@@ -784,6 +800,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
     const forceRefresh = !!body.refresh || req.query.refresh === 'true';
+
+    // The Monday Brief: email link landings and tracking return HTML, images or redirects.
+    if (action === 'admin-api') return await handleAdminApi(supabase, req, res);
+    if (action === 'e-act') return await handleEmailAction(anthropic, supabase, req, res);
+    if (action === 'e-open') return await handleOpen(supabase, req, res);
+    if (action === 'e-click') return await handleClick(supabase, req, res);
+    if (action === 'monday-brief-prepare') return res.json(await prepareAllClusters(anthropic, supabase));
+    if (action === 'monday-brief-send') return res.json(await sendDueBriefs(anthropic, supabase));
+    if (action === 'brief-admin-summary') return res.json(await adminSummary(supabase));
+    if (action === 'brief-day-ideas') return res.json(await dayIdeas(supabase, userId, String(req.query.send || body.send || '')));
+    if (action === 'monday-brief-send-one') {
+      // Operator test send to one user, now, whatever the day. Uses today's date as the week key.
+      const targetUserId = String(body.targetUserId || req.query.userId || '');
+      const { data: p } = await supabase.from('profiles')
+        .select('id, timezone, domain, first_name, notif_weekly_brief, brief_story_count, brief_skip_week, brief_topics, unsubscribe_token')
+        .eq('id', targetUserId).maybeSingle();
+      if (!p) return res.status(404).json({ error: 'No such user' });
+      const { data: brain } = await supabase.from('persona_profiles').select('expertise_topic').eq('user_id', targetUserId).maybeSingle();
+      const weekStart = localNow((p as any).timezone || 'UTC').date;
+      return res.json(await sendBriefToUser(anthropic, supabase, p as any, weekStart, brain?.expertise_topic || '', upcomingMondayUtc()));
+    }
 
     // Digest actions (no per-request userId required for the cron).
     if (action === 'weekly-digest-cron') {

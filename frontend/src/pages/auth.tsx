@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowLeft, Mail, Lock, Loader2, CheckCircle2 } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
-import { apiFetch } from '../lib/apiFetch';
+import { apiBeacon } from '../lib/apiFetch';
 import { loadGoogleIdentityScript, generateNonce } from '../lib/googleIdentity';
 
 const supabase = createClient(
@@ -61,11 +61,7 @@ export default function Auth({ defaultIsLogin = false }: { defaultIsLogin?: bool
         .single();
       const hasProfile = !!(profile?.role && profile?.domain && profile?.goals?.length);
 
-      apiFetch(`${API_URL}/api/email/send-welcome`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: data.user.id }),
-      }).catch(() => {});
+      await apiBeacon(`${API_URL}/api/email/send-welcome`, { userId: data.user.id });
 
       if (!hasProfile) trackEvent('signup_complete');
 

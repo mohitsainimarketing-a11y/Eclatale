@@ -20,6 +20,14 @@ export const OP_ROLES: Record<string, AccessRole[]> = {
   me: ['admin', 'support'],
   overview: ['admin', 'support'],
   'audit-list': ['admin'],
+  'users-list': ['admin', 'support'],
+  'user-detail': ['admin', 'support'],
+  'note-add': ['admin', 'support'],
+  'tag-add': ['admin', 'support'],
+  'tag-remove': ['admin', 'support'],
+  'emails-list': ['admin', 'support'],
+  'queue-list': ['admin', 'support'],
+  'queue-cancel': ['admin'],
 };
 
 /** Reads the authenticator assurance level from a token the server has already verified. */

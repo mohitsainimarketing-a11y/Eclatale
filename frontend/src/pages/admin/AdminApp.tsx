@@ -1,29 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getSupabase } from '../../lib/getSupabase';
+import { adminCall } from './adminApi';
 
-const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
+const UsersScreen = React.lazy(() => import('./UsersScreen'));
+const EmailsScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.EmailsScreen })));
+const QueueScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.QueueScreen })));
+const AuditScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.AuditScreen })));
 
 type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' | 'error';
 
-async function adminCall<T = any>(op: string, params: Record<string, unknown> = {}): Promise<T> {
-  const supabase = await getSupabase();
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  const res = await fetch(`${API_URL}/api/admin/api`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ op, ...params }),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(json.error || 'Request failed'), { status: res.status, code: json.code });
-  return json as T;
-}
-
 const NAV: { label: string; live: boolean }[] = [
-  { label: 'Overview', live: true }, { label: 'Users', live: false }, { label: 'Publishing queue', live: false },
-  { label: 'System health', live: false }, { label: 'Emails', live: false }, { label: 'Newsletter', live: false },
+  { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
+  { label: 'System health', live: false }, { label: 'Emails', live: true }, { label: 'Newsletter', live: false },
   { label: 'Traffic', live: false }, { label: 'Inbox', live: false }, { label: 'Data requests', live: false },
-  { label: 'Audit log', live: false },
+  { label: 'Audit log', live: true },
 ];
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -190,7 +180,13 @@ export default function AdminApp() {
         </nav>
         <main className="flex-1 p-4 lg:p-8 max-w-5xl">
           <h2 className="text-2xl font-extrabold text-brand-dark mb-4">{section}</h2>
-          {section === 'Overview' && <Overview />}
+          <React.Suspense fallback={<p className="text-sm text-brand-muted" role="status">Loading...</p>}>
+            {section === 'Overview' && <Overview />}
+            {section === 'Users' && <UsersScreen />}
+            {section === 'Publishing queue' && <QueueScreen />}
+            {section === 'Emails' && <EmailsScreen />}
+            {section === 'Audit log' && <AuditScreen />}
+          </React.Suspense>
         </main>
       </div>
     </div>

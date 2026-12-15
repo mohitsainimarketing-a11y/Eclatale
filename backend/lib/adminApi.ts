@@ -6,6 +6,8 @@ import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, reque
 import { subscribersList, campaignsList, campaignSave, campaignPreview, campaignTest, campaignSchedule, campaignCancel } from './adminNewsletter';
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
+import { revenueReport } from './adminRevenue';
+import Stripe from 'stripe';
 import { health, cronSetActive, cronRun } from './adminHealth';
 import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
 
@@ -248,6 +250,7 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'revenue') return res.json(await revenueReport(new Stripe(process.env.STRIPE_SECRET_KEY!), supabase, undefined, body.refresh === true));
     if (op === 'ai-cost') return res.json(await aiCostReport(supabase, body));
     if (op === 'ai-budget-set') return res.json(await setBudget(supabase, ctx, body));
     if (op === 'traffic') return res.json(await trafficReport(supabase, body));

@@ -32,6 +32,7 @@ export const OP_ROLES: Record<string, AccessRole[]> = {
   health: ['admin', 'support'],
   traffic: ['admin', 'support'],
   'ai-cost': ['admin'],
+  revenue: ['admin'],
   'ai-budget-set': ['admin'],
   trends: ['admin', 'support'],
   'inbox-list': ['admin', 'support'],

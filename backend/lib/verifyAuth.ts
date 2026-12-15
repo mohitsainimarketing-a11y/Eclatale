@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest } from '@vercel/node';
+import { setAiContext } from './aiLedger';
 
 export interface AuthCheckResult {
   /** The verified user id from a valid Authorization token, or null if no token was sent. */
@@ -37,5 +38,8 @@ export async function requireUser(
   if (bodyUserId && bodyUserId !== auth.verifiedUserId) {
     return { error: { status: 403, message: 'Token does not match requested userId' } };
   }
+  // Attribute any AI calls this request makes to this person and to the endpoint they called.
+  const feature = String(req.query?.action || String(req.url || '').split('?')[0].split('/').pop() || '');
+  setAiContext({ userId: auth.verifiedUserId, feature });
   return { userId: auth.verifiedUserId };
 }

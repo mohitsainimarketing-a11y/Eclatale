@@ -1,3 +1,4 @@
+import { withAiContext } from '../lib/aiLedger';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic } from '../lib/anthropicClient';
@@ -12,7 +13,7 @@ import { MODELS } from '../lib/models';
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -70,3 +71,5 @@ Return the full revised post.`;
     res.status(500).json({ error: error.message || 'Failed to refine content' });
   }
 }
+
+export default withAiContext(handler);

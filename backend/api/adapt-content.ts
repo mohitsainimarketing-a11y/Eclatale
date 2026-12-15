@@ -1,3 +1,4 @@
+import { withAiContext } from '../lib/aiLedger';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic } from '../lib/anthropicClient';
@@ -20,7 +21,7 @@ const FORMAT_LABELS: Record<string, string> = {
   'instagram-caption': 'Instagram caption',
 };
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -80,3 +81,5 @@ Return the full adapted ${targetLabel}.`;
     res.status(500).json({ error: error.message || 'Failed to adapt content' });
   }
 }
+
+export default withAiContext(handler);

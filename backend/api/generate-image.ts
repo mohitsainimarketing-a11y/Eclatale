@@ -1,3 +1,4 @@
+import { withAiContext } from '../lib/aiLedger';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -162,7 +163,7 @@ async function handleCarousel(req: VercelRequest, res: VercelResponse, userId: s
   });
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -235,3 +236,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(error.status || 500).json({ error: error.message || 'Failed to generate image' });
   }
 }
+
+export default withAiContext(handler);

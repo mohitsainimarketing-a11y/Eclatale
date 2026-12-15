@@ -1,3 +1,4 @@
+import { withAiContext, setAiContext } from '../lib/aiLedger';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic } from '../lib/anthropicClient';
@@ -47,6 +48,7 @@ import { purgeDeletedUsers } from '../lib/adminHealth';
 import { processCampaigns, subscribeWithConsent, unsubscribeNewsletter } from '../lib/adminNewsletter';
 import { submitContact } from '../lib/adminInbox';
 import { recordVisit } from '../lib/adminTraffic';
+import { checkBudget } from '../lib/adminAiCost';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -62,7 +64,7 @@ const CRON_ACTIONS = new Set([
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
   'streak-risk-cron', 'publish-scheduled-posts', 'monday-brief-prepare', 'monday-brief-send',
   // Operator test send, run from the database with the vaulted scheduler secret.
-  'monday-brief-send-one', 'purge-deleted-users', 'newsletter-process',
+  'monday-brief-send-one', 'purge-deleted-users', 'newsletter-process', 'ai-budget-check',
 ]);
 // Run by the operator, with ADMIN_SECRET.
 const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing', 'brief-admin-summary']);
@@ -764,7 +766,7 @@ async function updateEmailPreferences(userId: string, updates: Record<string, bo
   return getEmailPreferences(userId);
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -779,6 +781,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // `action` field (e.g. "kept") in the body.
     const action = String(req.query.action || body.action || '');
     const rawUserId = String(body.userId || req.query.userId || '');
+    setAiContext({ feature: action }); // cron and operator actions have no signed in user
     // Signed in by default: anything not listed here needs a valid login, and
     // userId always comes from the verified token. New actions are protected
     // without any extra code.
@@ -809,6 +812,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // The Monday Brief: email link landings and tracking return HTML, images or redirects.
     if (action === 'purge-deleted-users') return res.json(await purgeDeletedUsers(supabase));
     if (action === 'admin-api') return await handleAdminApi(supabase, req, res, anthropic);
+    if (action === 'ai-budget-check') return res.json(await checkBudget(supabase));
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));
     if (action === 'track') { try { await recordVisit(supabase, req); } catch { /* never block a page for analytics */ } return res.status(204).end(); }
     if (action === 'contact-submit') {
@@ -1901,3 +1905,5 @@ Return ONLY the cleaned post text. No explanation, no preamble, no quotes around
     res.status(500).json({ error: error.message || 'Intelligence request failed' });
   }
 }
+
+export default withAiContext(handler);

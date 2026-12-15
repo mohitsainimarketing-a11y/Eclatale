@@ -5,6 +5,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, requestsList, requestCreate, requestSetStatus, exportUserData } from './adminInbox';
 import { subscribersList, campaignsList, campaignSave, campaignPreview, campaignTest, campaignSchedule, campaignCancel } from './adminNewsletter';
 import { trafficReport, trends } from './adminTraffic';
+import { aiCostReport, setBudget } from './adminAiCost';
 import { health, cronSetActive, cronRun } from './adminHealth';
 import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
 
@@ -247,6 +248,8 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'ai-cost') return res.json(await aiCostReport(supabase, body));
+    if (op === 'ai-budget-set') return res.json(await setBudget(supabase, ctx, body));
     if (op === 'traffic') return res.json(await trafficReport(supabase, body));
     if (op === 'trends') return res.json(await trends(supabase, body));
     if (op === 'health') return res.json(await health(supabase));

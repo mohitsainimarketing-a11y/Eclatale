@@ -1,3 +1,4 @@
+import { withAiContext } from '../lib/aiLedger';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic } from '../lib/anthropicClient';
@@ -20,7 +21,7 @@ const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SE
 
 export const config = { maxDuration: 60 };
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   const tStart = Date.now();
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -202,3 +203,5 @@ ${useWordLength ? lengthInstruction(contentLength) : (contentType === 'linkedin-
     res.status(500).json({ error: error.message || 'Failed to generate content' });
   }
 }
+
+export default withAiContext(handler);

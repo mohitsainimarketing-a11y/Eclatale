@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { recordUsage } from './aiLedger';
 
 /**
  * Shared Anthropic client factory.
@@ -7,13 +8,25 @@ import Anthropic from '@anthropic-ai/sdk';
  * turned off. For writing, rewriting and JSON tasks that pass added 3 to 5 seconds of
  * dead time per call and no quality we need. Every call made through this client has
  * thinking disabled by default. A caller can still pass its own `thinking` to override.
+ *
+ * Every call is also written to the AI usage ledger (tokens, cost, time, feature, user).
  */
 export function createAnthropic(): Anthropic {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const messages = client.messages as any;
   const create = messages.create.bind(messages);
   const stream = messages.stream.bind(messages);
-  messages.create = (body: any, options?: any) => create({ thinking: { type: 'disabled' }, ...body }, options);
-  messages.stream = (body: any, options?: any) => stream({ thinking: { type: 'disabled' }, ...body }, options);
+  messages.create = async (body: any, options?: any) => {
+    const started = Date.now();
+    const result = await create({ thinking: { type: 'disabled' }, ...body }, options);
+    if (!body?.stream) await recordUsage(String(body?.model || result?.model || 'unknown'), result?.usage, Date.now() - started);
+    return result;
+  };
+  messages.stream = (body: any, options?: any) => {
+    const started = Date.now();
+    const s = stream({ thinking: { type: 'disabled' }, ...body }, options);
+    try { s.on?.('finalMessage', (m: any) => { void recordUsage(String(body?.model || m?.model || 'unknown'), m?.usage, Date.now() - started); }); } catch { /* ignore */ }
+    return s;
+  };
   return client;
 }

@@ -11,6 +11,7 @@ const RequestsScreen = React.lazy(() => import('./RequestsScreen'));
 const NewsletterScreen = React.lazy(() => import('./NewsletterScreen'));
 const OverviewScreen = React.lazy(() => import('./OverviewScreen'));
 const TrafficScreen = React.lazy(() => import('./TrafficScreen'));
+const AiCostScreen = React.lazy(() => import('./AiCostScreen'));
 const AuditScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default: m.AuditScreen })));
 
 type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' | 'error';
@@ -18,7 +19,7 @@ type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' |
 const NAV: { label: string; live: boolean }[] = [
   { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
   { label: 'System health', live: true }, { label: 'Emails', live: true }, { label: 'Newsletter', live: true },
-  { label: 'Traffic', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
+  { label: 'Traffic', live: true }, { label: 'AI cost', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
   { label: 'Audit log', live: true },
 ];
 
@@ -149,6 +150,7 @@ export default function AdminApp() {
           <React.Suspense fallback={<p className="text-sm text-brand-muted" role="status">Loading...</p>}>
             {section === 'Overview' && <OverviewScreen goTo={setSection} />}
             {section === 'Traffic' && <TrafficScreen />}
+            {section === 'AI cost' && <AiCostScreen />}
             {section === 'Users' && <UsersScreen />}
             {section === 'Publishing queue' && <QueueScreen />}
             {section === 'System health' && <HealthScreen />}

@@ -1,3 +1,4 @@
+import { withAiContext } from '../lib/aiLedger';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic } from '../lib/anthropicClient';
@@ -15,7 +16,7 @@ const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -91,3 +92,5 @@ Return ONLY a JSON array of 5 objects, each shaped exactly like: { "topic": "the
     res.status(500).json({ error: error.message || 'Failed to suggest topics' });
   }
 }
+
+export default withAiContext(handler);

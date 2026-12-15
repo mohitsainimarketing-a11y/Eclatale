@@ -62,6 +62,8 @@
     { "source": "/api/monday-brief/prepare", "destination": "/api/intelligence?action=monday-brief-prepare" },
     { "source": "/api/monday-brief/send-due", "destination": "/api/intelligence?action=monday-brief-send" },
     { "source": "/api/monday-brief/day-ideas", "destination": "/api/intelligence?action=brief-day-ideas" },
+    { "source": "/api/contact", "destination": "/api/intelligence?action=contact-submit" },
+    { "source": "/api/admin/newsletter-process", "destination": "/api/intelligence?action=newsletter-process" },
     { "source": "/api/admin/purge-deleted", "destination": "/api/intelligence?action=purge-deleted-users" },
     { "source": "/api/admin/api", "destination": "/api/intelligence?action=admin-api" },
     { "source": "/api/admin/brief-summary", "destination": "/api/intelligence?action=brief-admin-summary" },

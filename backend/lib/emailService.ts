@@ -303,6 +303,20 @@ export async function sendRenderedEmail(opts: {
   }
 }
 
+
+/**
+ * Sends one email from hello@ with no email_log row (used for the newsletter and inbox replies, which keep
+ * their own records). Throws on failure so the caller can record it.
+ */
+export async function sendRawEmail(opts: { to: string; subject: string; html?: string; text: string; replyTo?: string; unsubscribeUrl?: string }): Promise<void> {
+  const { transport, from } = getTransport('digest');
+  await transport.sendMail({
+    from: `"Eclatale" <${from}>`, to: opts.to, subject: opts.subject, html: opts.html, text: opts.text,
+    ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
+    ...(opts.unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${opts.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {}),
+  });
+}
+
 /** Wraps a body in the branded shell. footerHtml replaces the default footer lines. */
 export function renderInShell(subject: string, bodyHtml: string, footerHtml: string): string {
   return fillTemplate(loadFile('_shell.html'), { subject, BODY: bodyHtml, UNSUB_LINE: '', FOOTER_OVERRIDE: footerHtml })

@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin, logAdminAction, type AdminContext } from './adminAuth';
+import type Anthropic from '@anthropic-ai/sdk';
+import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, requestsList, requestCreate, requestSetStatus, exportUserData } from './adminInbox';
+import { subscribersList, campaignsList, campaignSave, campaignPreview, campaignTest, campaignSchedule, campaignCancel } from './adminNewsletter';
 import { health, cronSetActive, cronRun } from './adminHealth';
 import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
 
@@ -183,7 +186,7 @@ async function queueCancel(supabase: SupabaseClient, ctx: AdminContext, postId: 
  * One entry point for the admin API: POST /api/admin/api with { op, ...params }.
  * It lives inside the existing multiplexer, so it adds no serverless function.
  */
-export async function handleAdminApi(supabase: SupabaseClient, req: VercelRequest, res: VercelResponse) {
+export async function handleAdminApi(supabase: SupabaseClient, req: VercelRequest, res: VercelResponse, anthropic?: Anthropic) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const body = (req.method === 'POST' ? req.body : {}) || {};
@@ -215,6 +218,22 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'user-set-role') return res.json(await setRole(supabase, ctx, body));
     if (op === 'user-delete-preview') return res.json(await deletePreview(supabase, String(body.userId || '')));
     if (op === 'user-delete') return res.json(await softDelete(supabase, ctx, body));
+    if (op === 'inbox-list') return res.json(await inboxList(supabase, body));
+    if (op === 'inbox-status') return res.json(await inboxSetStatus(supabase, ctx, body));
+    if (op === 'inbox-draft') { if (!anthropic) throw new Error('AI not configured'); return res.json(await inboxDraft(anthropic, supabase, ctx, body)); }
+    if (op === 'inbox-reply') return res.json(await inboxReply(supabase, ctx, body));
+    if (op === 'saved-reply-add') return res.json(await savedReplyAdd(supabase, ctx, body));
+    if (op === 'requests-list') return res.json(await requestsList(supabase, body));
+    if (op === 'request-create') return res.json(await requestCreate(supabase, ctx, body));
+    if (op === 'request-status') return res.json(await requestSetStatus(supabase, ctx, body));
+    if (op === 'data-export') return res.json(await exportUserData(supabase, ctx, String(body.userId || '')));
+    if (op === 'subscribers-list') return res.json(await subscribersList(supabase, body));
+    if (op === 'campaigns-list') return res.json(await campaignsList(supabase));
+    if (op === 'campaign-save') return res.json(await campaignSave(supabase, ctx, body));
+    if (op === 'campaign-preview') return res.json(campaignPreview(body));
+    if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
+    if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
+    if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
     if (op === 'health') return res.json(await health(supabase));
     if (op === 'cron-set-active') return res.json(await cronSetActive(supabase, ctx, body));
     if (op === 'cron-run') return res.json(await cronRun(supabase, ctx, body));

@@ -26,6 +26,7 @@ import { checkGrowthMilestone, createNotification } from '../lib/notifications';
 import { requireFeature } from '../lib/featureGates';
 import { generateWeek, PLACEHOLDER_RE } from '../lib/weekPlanner';
 import { requireUser } from '../lib/verifyAuth';
+import { unsubscribeColumns, verifyDemoUnsubscribeToken } from '../lib/emailPolicy';
 import { publishTextPost, UNKNOWN_OUTCOME_MESSAGE } from '../lib/linkedinPublish';
 import { calculateVoiceMatchScore } from '../lib/voiceMatchScore';
 import { ariaChat, getAriaConversation, AriaMessage } from '../lib/aria';
@@ -33,7 +34,7 @@ import { searchSourcesForTopic, computeTrustScore, extractDomain } from '../lib/
 import { getWritingStyle, UNIVERSAL_HUMAN_WRITING_RULES, NO_DASH_RULE, lengthInstruction } from '../lib/writingStyles';
 import { extractPdfText, extractDocxText, extractCsvSummary, truncateForPrompt } from '../lib/resourceParsing';
 import {
-  extractClientIp, checkToolRateLimit, logToolUsage,
+  extractClientIp, checkToolRateLimit, checkRateLimitFor, logToolUsage,
   generateHooks, generateDemoPost, analyzeHeadline, scoreViralPotential, generateAboutSection, generateCTAs, analyzeLinkedInPost, generateComments, generateLinkedInDMs, generateHashtags, generateContentSeries,
 } from '../lib/freeTools';
 import { getIndustryIntelligence } from '../lib/industryIntelligence';
@@ -483,7 +484,9 @@ export async function handleSendFreeLimit(userId: string) {
 }
 
 async function handleSendReengagement(userId: string) {
-  const { data: profile } = await supabase.from('profiles').select('last_active_at').eq('id', userId).maybeSingle();
+  const { data: profile } = await supabase.from('profiles').select('last_active_at, notif_reengagement').eq('id', userId).maybeSingle();
+  // Checked here, not only in the cron, so every path (cron, the story variant, a direct call) respects the switch.
+  if ((profile as any)?.notif_reengagement === false) return { ok: true, sent: false, reason: 'preference_off' };
   const { data: posts } = await supabase
     .from('posts')
     .select('created_at')
@@ -521,10 +524,10 @@ async function handleSendReengagement(userId: string) {
 
 /** Daily cron: scans all users for the 7-day-inactive re-engagement send. */
 async function reengagementCron() {
-  const { data: profiles } = await supabase.from('profiles').select('id, notif_post_reminders');
+  const { data: profiles } = await supabase.from('profiles').select('id, notif_reengagement');
   const results: { userId: string; sent: boolean; reason?: string }[] = [];
   for (const p of profiles || []) {
-    if ((p as any).notif_post_reminders === false) continue;
+    if ((p as any).notif_reengagement === false) continue;
     try {
       const r = await handleSendReengagement((p as any).id);
       results.push({ userId: (p as any).id, sent: !!(r as any).sent, reason: (r as any).reason });
@@ -674,26 +677,22 @@ async function publishScheduledPosts() {
   return { ok: true, checked: (due || []).length, results };
 }
 
-async function handleUnsubscribe(token: string, type: string) {
+async function handleUnsubscribe(token: string, type: string, email = '') {
   if (type === 'newsletter') return unsubscribeNewsletter(supabase, token);
+  if (type === 'demo') {
+    // Demo leads are not users. The link carries a signed token for their address.
+    const addr = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr) || !verifyDemoUnsubscribeToken(addr, token)) return { ok: false, error: 'Invalid or expired unsubscribe link' };
+    await supabase.from('email_suppressions').upsert({ email: addr, reason: 'demo_unsubscribed' }, { onConflict: 'email' });
+    return { ok: true, unsubscribedFrom: 'demo' };
+  }
+  const columns = unsubscribeColumns(type);
+  if (!columns) return { ok: false, error: 'Unknown email type' };
   const { data: profile } = await supabase.from('profiles').select('id').eq('unsubscribe_token', token).maybeSingle();
   if (!profile) return { ok: false, error: 'Invalid or expired unsubscribe link' };
 
-  const columnMap: Record<string, string> = {
-    notif_weekly_digest: 'notif_weekly_digest',
-    notif_post_reminders: 'notif_post_reminders',
-    notif_industry_briefing: 'notif_industry_briefing',
-    notif_weekly_brief: 'notif_weekly_brief',
-    weekly_brief: 'notif_weekly_brief',
-    digest: 'notif_weekly_digest',
-    reengagement: 'notif_post_reminders',
-    industry_briefing: 'notif_industry_briefing',
-  };
-  const column = columnMap[type];
-  if (!column) return { ok: false, error: 'Unknown email type' };
-
-  await supabase.from('profiles').update({ [column]: false }).eq('id', profile.id);
-  return { ok: true, unsubscribedFrom: column };
+  await supabase.from('profiles').update(Object.fromEntries(columns.map(c => [c, false]))).eq('id', profile.id);
+  return { ok: true, unsubscribedFrom: columns.join(',') };
 }
 
 // ---- Persona signal actions (folded in here for the same reason). ----
@@ -748,13 +747,15 @@ async function pushSubscribe(userId: string, subscription: any) {
 async function getEmailPreferences(userId: string) {
   const { data } = await supabase
     .from('profiles')
-    .select('notif_weekly_digest, notif_post_reminders, notif_publish_confirm, notif_weekly_brief')
+    .select('notif_weekly_digest, notif_post_reminders, notif_publish_confirm, notif_weekly_brief, notif_reengagement, notif_plan_notices')
     .eq('id', userId)
     .maybeSingle();
   return {
     weeklyBrief: (data as any)?.notif_weekly_brief !== false,
     digest: data?.notif_weekly_digest !== false,
-    reengagement: data?.notif_post_reminders !== false,
+    reengagement: (data as any)?.notif_reengagement !== false,
+    postReminders: data?.notif_post_reminders !== false,
+    planNotices: (data as any)?.notif_plan_notices !== false,
     publishConfirm: data?.notif_publish_confirm !== false,
   };
 }
@@ -763,7 +764,9 @@ async function updateEmailPreferences(userId: string, updates: Record<string, bo
   const patch: Record<string, boolean> = {};
   if ('weeklyBrief' in updates) patch.notif_weekly_brief = updates.weeklyBrief;
   if ('digest' in updates) patch.notif_weekly_digest = updates.digest;
-  if ('reengagement' in updates) patch.notif_post_reminders = updates.reengagement;
+  if ('reengagement' in updates) patch.notif_reengagement = updates.reengagement;
+  if ('postReminders' in updates) patch.notif_post_reminders = updates.postReminders;
+  if ('planNotices' in updates) patch.notif_plan_notices = updates.planNotices;
   if ('publishConfirm' in updates) patch.notif_publish_confirm = updates.publishConfirm;
   await supabase.from('profiles').update(patch).eq('id', userId);
   return getEmailPreferences(userId);
@@ -823,7 +826,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'track') { try { await recordVisit(supabase, req); } catch { /* never block a page for analytics */ } return res.status(204).end(); }
     if (action === 'contact-submit') {
       const ip = extractClientIp(req.headers as any, req.socket?.remoteAddress || 'unknown');
-      if (!(await checkToolRateLimit(supabase, ip))) return res.status(429).json({ error: 'Too many messages. Please try again later.' });
+      if (!(await checkRateLimitFor(supabase, ip, 'contact', 3))) return res.status(429).json({ error: 'Too many messages. Please try again later.' });
       await logToolUsage(supabase, ip, 'contact');
       try { return res.json(await submitContact(supabase, body)); }
       catch (e: any) { return res.status(e?.status || 500).json({ error: e?.status ? e.message : 'Could not send your message' }); }
@@ -1018,7 +1021,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const token = String(body.token || req.query.token || '');
       const type = String(body.type || req.query.type || '');
       if (!token || !type) return res.status(400).json({ error: 'Missing token or type' });
-      return res.json(await handleUnsubscribe(token, type));
+      return res.json(await handleUnsubscribe(token, type, String(body.email || req.query.email || '')));
     }
 
     if (action === 'newsletter-subscribe') {

@@ -17,7 +17,8 @@ export function bodyToHtml(text: string): string {
   }).join('\n');
 }
 
-export const mailingAddress = () => (process.env.BRIEF_MAILING_ADDRESS || '').trim();
+import { mailingAddress } from './emailPolicy';
+export { mailingAddress };
 
 export function unsubscribeUrl(token: string) { return `${SITE}/unsubscribe?token=${token}&type=newsletter`; }
 

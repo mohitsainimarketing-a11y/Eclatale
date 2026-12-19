@@ -10,6 +10,12 @@ const TYPE_LABELS: Record<string, string> = {
   notif_weekly_brief: 'Monday Brief',
   newsletter: 'the Eclatale newsletter',
   notif_post_reminders: 're-engagement',
+  notif_reengagement: 're-engagement',
+  notif_plan_notices: 'plan and limit notice',
+  free_limit: 'plan and limit notice',
+  demo: 'demo',
+  notif_industry_briefing: 'industry briefing',
+  industry_briefing: 'industry briefing',
   digest: 'weekly digest',
   reengagement: 're-engagement',
 };
@@ -21,6 +27,7 @@ export default function Unsubscribe() {
 
   const token = params.get('token') || '';
   const type = params.get('type') || '';
+  const email = params.get('email') || '';
 
   useEffect(() => {
     const run = async () => {
@@ -30,7 +37,7 @@ export default function Unsubscribe() {
         const res = await apiFetch(`${API_URL}/api/email/unsubscribe`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token, type }),
+          body: JSON.stringify({ token, type, ...(email ? { email } : {}) }),
         });
         const data = await res.json();
         setStatus(data.ok ? 'done' : 'error');
@@ -39,7 +46,7 @@ export default function Unsubscribe() {
       }
     };
     run();
-  }, [token, type]);
+  }, [token, type, email]);
 
   return (
     <div className="min-h-screen gradient-hero dot-grid flex items-center justify-center px-5">

@@ -10,6 +10,7 @@ import { cleanPostText } from './weekPlanner';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const reject = (status: number, message: string) => Object.assign(new Error(message), { status });
+export const CONTACT_PER_EMAIL_PER_DAY = 5;
 
 // ---- Public: the contact form -------------------------------------------------------------------
 
@@ -21,6 +22,10 @@ export async function submitContact(supabase: SupabaseClient, body: Record<strin
   const message = String(body.message || '').trim().slice(0, 5000);
   if (!name || !message) throw reject(400, 'Please add your name and a message.');
   if (!EMAIL.test(email)) throw reject(400, 'Please enter a valid email address.');
+  // At most 5 messages from one address in 24 hours, whatever the IP, so a script cannot flood the inbox.
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count: recent } = await supabase.from('contact_messages').select('id', { count: 'exact', head: true }).ilike('email', email).gte('created_at', dayAgo);
+  if ((recent || 0) >= CONTACT_PER_EMAIL_PER_DAY) throw reject(429, 'You have sent several messages already today. We will reply soon.');
   const { data: user } = await supabase.from('admin_user_directory').select('id').eq('email', email).maybeSingle();
   const { error } = await supabase.from('contact_messages').insert({ name, email, subject: subject || null, message, source: 'contact_form', user_id: (user as any)?.id || null });
   if (error) throw new Error('Could not save your message');
@@ -105,6 +110,30 @@ export async function savedReplyAdd(supabase: SupabaseClient, ctx: AdminContext,
   if (!title || !body) throw reject(400, 'A title and text are required');
   await logAdminAction(supabase, ctx, 'saved_reply.add', { type: 'saved_reply' }, { title });
   const { error } = await supabase.from('saved_replies').insert({ title, body });
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
+export async function savedReplyUpdate(supabase: SupabaseClient, ctx: AdminContext, q: Record<string, any>) {
+  const id = Number(q.id);
+  if (!Number.isInteger(id) || id < 1) throw reject(400, 'Bad saved reply id');
+  const title = String(q.title || '').trim().slice(0, 80); const body = cleanPostText(String(q.body || '')).trim().slice(0, 3000);
+  if (!title || !body) throw reject(400, 'A title and text are required');
+  const { data: before } = await supabase.from('saved_replies').select('id, title').eq('id', id).maybeSingle();
+  if (!before) throw reject(404, 'Saved reply not found');
+  await logAdminAction(supabase, ctx, 'saved_reply.update', { type: 'saved_reply', id: String(id) }, { from: (before as any).title, to: title });
+  const { error } = await supabase.from('saved_replies').update({ title, body }).eq('id', id);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
+export async function savedReplyDelete(supabase: SupabaseClient, ctx: AdminContext, q: Record<string, any>) {
+  const id = Number(q.id);
+  if (!Number.isInteger(id) || id < 1) throw reject(400, 'Bad saved reply id');
+  const { data: before } = await supabase.from('saved_replies').select('id, title').eq('id', id).maybeSingle();
+  if (!before) throw reject(404, 'Saved reply not found');
+  await logAdminAction(supabase, ctx, 'saved_reply.delete', { type: 'saved_reply', id: String(id) }, { title: (before as any).title });
+  const { error } = await supabase.from('saved_replies').delete().eq('id', id);
   if (error) throw new Error(error.message);
   return { ok: true };
 }

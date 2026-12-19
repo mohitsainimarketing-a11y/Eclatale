@@ -10,7 +10,7 @@ import { cachedSystem } from '../lib/promptCache';
 import { getDateContext } from '../lib/dateContext';
 import { getTrendContext, buildTrendPromptFragment } from '../lib/trendContext';
 import { isCreditsExhaustedError, creditsExhaustedBody } from '../lib/anthropicErrors';
-import { checkWeeklyPostLimit, incrementWeeklyPostCount } from '../lib/featureGates';
+import { checkWeeklyPostLimit, incrementWeeklyPostCount, checkDailyGenerationLimit, recordGeneration } from '../lib/featureGates';
 import { handleSendFreeLimit } from './intelligence';
 import { requireUser } from '../lib/verifyAuth';
 import { MODELS } from '../lib/models';
@@ -70,6 +70,17 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         message: `You have used all ${limitCheck.postsAllowed} of your free posts this week`,
       });
     }
+
+    // Optional per 24 hour cap from the plan limits. With no cap set this does not read the database.
+    const daily = await checkDailyGenerationLimit(supabase, userId, limitCheck.tier);
+    if (!daily.allowed) {
+      return res.status(429).json({
+        error: 'daily_generation_limit', used: daily.used, limit: daily.limit,
+        message: `You have used all ${daily.limit} of your AI generations for the last 24 hours. Please try again later.`,
+      });
+    }
+    // Counted for every request, so a cap set later already has history, and so usage can be reported.
+    void recordGeneration(supabase, userId, 'generate');
 
     marks.lookups = Date.now() - tStart;
     const profile = profileRes.data;

@@ -273,7 +273,9 @@ export async function sendStoryReengagement(
   anthropic: Anthropic, supabase: SupabaseClient, userId: string, email: string, firstName: string,
 ): Promise<{ sent: boolean; reason?: string } | null> {
   const { data: profile } = await supabase.from('profiles')
-    .select('domain, timezone, brief_topics, unsubscribe_token').eq('id', userId).maybeSingle();
+    .select('domain, timezone, brief_topics, unsubscribe_token, notif_reengagement').eq('id', userId).maybeSingle();
+  // The caller checks too. This is the last line of defence, because the rendered send path does not check preferences.
+  if ((profile as any)?.notif_reengagement === false) return { sent: false, reason: 'preference_off' };
   const group = feedGroupFor(profile?.domain);
   const { data: cw } = await supabase.from('brief_cluster_week').select('data, week_start')
     .eq('cluster_key', group).order('week_start', { ascending: false }).limit(1).maybeSingle();
@@ -319,19 +321,19 @@ export async function sendStoryReengagement(
       </td></tr></table>
     <p style="margin:14px 0 0;text-align:center;${F}font-size:13px;color:#9a92ad;">Or redraft it in another tone:</p>
     <p style="margin:4px 0 0;text-align:center;">${pill(pro, 'More professional')}${pill(casual, 'More casual')}${pill(data, 'More data-driven')}</p>`;
-  const unsubscribe = `${SITE}/unsubscribe?token=${profile?.unsubscribe_token || ''}&type=notif_post_reminders`;
+  const unsubscribe = `${SITE}/unsubscribe?token=${profile?.unsubscribe_token || ''}&type=notif_reengagement`;
   const address = process.env.BRIEF_MAILING_ADDRESS || '';
-  const footer = `<p style="margin:0;${F}font-size:12px;line-height:1.6;color:#9a92ad;">You get this because you have an Eclatale account and post reminders are on.
-    <a href="${esc(unsubscribe)}" style="color:#9a92ad;">Unsubscribe from reminders</a></p>
+  const footer = `<p style="margin:0;${F}font-size:12px;line-height:1.6;color:#9a92ad;">You get this because you have an Eclatale account and re-engagement emails are on.
+    <a href="${esc(unsubscribe)}" style="color:#9a92ad;">Unsubscribe from re-engagement emails</a></p>
     <p style="margin:8px 0 0;${F}font-size:11px;color:#b8b2c9;">Sent by Eclatale${address ? `, ${esc(address)}` : ''} &middot; info@eclatale.com &middot; eclatale.com</p>
     <img src="${API_BASE}/api/e/o?s=${row.id}" width="1" height="1" alt="" style="display:block;border:0;" />`;
   const text = [`Hi ${firstName}, this one is worth a post.`, '', story.title, story.summary, `Source: ${story.source_name}, ${readUrl}`, '',
     'YOUR DRAFT', draft, '', `Open this draft: ${useIt}`, `More professional: ${pro}`, `More casual: ${casual}`, `More data-driven: ${data}`, '',
-    `Unsubscribe from reminders: ${unsubscribe}`, `Sent by Eclatale${address ? `, ${address}` : ''}. info@eclatale.com`].join('\n');
+    `Unsubscribe from re-engagement emails: ${unsubscribe}`, `Sent by Eclatale${address ? `, ${address}` : ''}. info@eclatale.com`].join('\n');
 
   const result = await sendRenderedEmail({
     userId, emailType: 'reengagement', to: email, subject, html: renderInShell(subject, body, footer), text,
-    unsubscribeUrl: `${API_BASE}/api/email/unsubscribe?token=${profile?.unsubscribe_token || ''}&type=notif_post_reminders`,
+    unsubscribeUrl: `${API_BASE}/api/email/unsubscribe?token=${profile?.unsubscribe_token || ''}&type=notif_reengagement`,
   });
   if (!result.sent) await supabase.from('brief_sends').delete().eq('id', row.id);
   return result;

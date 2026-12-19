@@ -7,6 +7,7 @@ import { getDateContext } from '../lib/dateContext';
 import { requireUser } from '../lib/verifyAuth';
 import { NO_DASH_RULE } from '../lib/writingStyles';
 import { MODELS } from '../lib/models';
+import { getUserGates } from '../lib/featureGates';
 
 // Carousel mode plans 6 slides with Claude, then generates 6 images. Comfortably
 // past Vercel's 10s Hobby-plan default; this raises the ceiling (60s is the max
@@ -133,11 +134,12 @@ async function handleCarousel(req: VercelRequest, res: VercelResponse, userId: s
     .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
 
   const usedToday = todayUsage?.length || 0;
-  const DAILY_LIMIT = 10;
-  if (usedToday + SLIDE_COUNT > DAILY_LIMIT) {
+  // The daily image cap now comes from the plan limits (seeded at 10, so unchanged). Unlimited is Infinity.
+  const DAILY_LIMIT = (await getUserGates(supabase, userId)).gates.imageTemplates;
+  if (DAILY_LIMIT !== Infinity && usedToday + SLIDE_COUNT > DAILY_LIMIT) {
     return res.status(429).json({
-      error: `A carousel uses ${SLIDE_COUNT} of your ${DAILY_LIMIT} daily image generations. You have ${DAILY_LIMIT - usedToday} left today.`,
-      usageToday: usedToday, usageLimit: DAILY_LIMIT,
+      error: `A carousel uses ${SLIDE_COUNT} of your ${DAILY_LIMIT} daily image generations. You have ${Math.max(0, DAILY_LIMIT - usedToday)} left today.`,
+      usageToday: usedToday, usageLimit: Number.isFinite(DAILY_LIMIT) ? DAILY_LIMIT : null,
     });
   }
 
@@ -159,7 +161,7 @@ async function handleCarousel(req: VercelRequest, res: VercelResponse, userId: s
     caption,
     slides: slides.map((s, i) => ({ headline: s.headline, imageUrl: images[i] })),
     usageToday: usedToday + SLIDE_COUNT,
-    usageLimit: DAILY_LIMIT,
+    usageLimit: Number.isFinite(DAILY_LIMIT) ? DAILY_LIMIT : null,
   });
 }
 
@@ -197,9 +199,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
 
     const usedToday = todayUsage?.length || 0;
-    const DAILY_LIMIT = 10;
-    if (usedToday >= DAILY_LIMIT) {
-      return res.status(429).json({ error: 'Daily image generation limit reached (10/day). Try again tomorrow.', usageToday: usedToday, usageLimit: DAILY_LIMIT });
+    const DAILY_LIMIT = (await getUserGates(supabase, userId)).gates.imageTemplates;
+    if (DAILY_LIMIT !== Infinity && usedToday >= DAILY_LIMIT) {
+      return res.status(429).json({ error: `Daily image generation limit reached (${DAILY_LIMIT}/day). Try again tomorrow.`, usageToday: usedToday, usageLimit: Number.isFinite(DAILY_LIMIT) ? DAILY_LIMIT : null });
     }
 
     const size = SIZES[format] || SIZES['square'];
@@ -229,7 +231,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       imageUrl,
       assetId: asset?.id,
       usageToday: usedToday + 1,
-      usageLimit: DAILY_LIMIT,
+      usageLimit: Number.isFinite(DAILY_LIMIT) ? DAILY_LIMIT : null,
     });
   } catch (error: any) {
     console.error('Image generation error:', error);

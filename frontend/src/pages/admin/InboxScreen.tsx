@@ -51,6 +51,49 @@ function Message({ m, replies, onChanged }: { m: any; replies: any[]; onChanged:
   );
 }
 
+function SavedReplyRow({ r, onChanged }: { r: any; onChanged: () => void }) {
+  const [title, setTitle] = useState(r.title); const [body, setBody] = useState(r.body);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [del, setDel] = useState(false);
+  const dirty = title !== r.title || body !== r.body;
+  const run = async (fn: () => Promise<any>) => { setBusy(true); setErr(''); try { await fn(); onChanged(); } catch (e: any) { setErr(e.message); } setBusy(false); };
+  return (
+    <div className="border border-gray-100 rounded-lg p-3 mb-2">
+      <input className="input w-full mb-2" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} aria-label="Saved reply title" />
+      <textarea className="input w-full" rows={3} value={body} onChange={e => setBody(e.target.value)} maxLength={3000} aria-label="Saved reply text" />
+      {err && <p className="text-sm text-red-600 mt-1" role="alert">{err}</p>}
+      <div className="flex gap-3 mt-2">
+        <button className="btn-primary !py-1.5 !px-4" disabled={busy || !dirty || !title.trim() || !body.trim()} onClick={() => run(() => adminCall('saved-reply-update', { id: r.id, title, body }))}>Save</button>
+        <button className="underline text-sm text-red-700" disabled={busy} onClick={() => setDel(true)}>Delete</button>
+      </div>
+      {del && (
+        <ConfirmDialog title="Delete this saved reply" confirmLabel="Delete" danger busy={busy} onCancel={() => setDel(false)} onConfirm={() => run(async () => { await adminCall('saved-reply-delete', { id: r.id }); setDel(false); })}>
+          <p>The saved reply <strong>{r.title}</strong> will be removed. Messages already sent are not affected.</p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+function SavedReplies({ replies, onChanged }: { replies: any[]; onChanged: () => void }) {
+  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const add = async () => { setBusy(true); setErr(''); try { await adminCall('saved-reply-add', { title, body }); setTitle(''); setBody(''); onChanged(); } catch (e: any) { setErr(e.message); } setBusy(false); };
+  return (
+    <details className="card p-4 mb-4">
+      <summary className="font-semibold cursor-pointer">Saved replies ({replies.length})</summary>
+      <div className="mt-3">
+        {replies.map(r => <SavedReplyRow key={`${r.id}:${r.title}:${r.body}`} r={r} onChanged={onChanged} />)}
+        <div className="border border-dashed border-gray-300 rounded-lg p-3">
+          <p className="text-sm font-semibold mb-2">Add a saved reply</p>
+          <input className="input w-full mb-2" placeholder="Title" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} aria-label="New saved reply title" />
+          <textarea className="input w-full" rows={3} placeholder="Text" value={body} onChange={e => setBody(e.target.value)} maxLength={3000} aria-label="New saved reply text" />
+          {err && <p className="text-sm text-red-600 mt-1" role="alert">{err}</p>}
+          <button className="btn-primary !py-1.5 !px-4 mt-2" disabled={busy || !title.trim() || !body.trim()} onClick={add}>Add</button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export default function InboxScreen() {
   const [status, setStatus] = useState('new'); const [page, setPage] = useState(0); const [rev, setRev] = useState(0);
   const { data, loading, error, reload } = useAdminList<any>('inbox-list', { status, page, rev });
@@ -60,6 +103,7 @@ export default function InboxScreen() {
         <select className="input" value={status} onChange={e => { setPage(0); setStatus(e.target.value); }} aria-label="Status"><option value="new">New</option><option value="handled">Handled</option><option value="">All</option></select>
         {data && <span className="text-sm text-brand-muted">{data.newCount} new</span>}
       </div>
+      {data && <SavedReplies replies={data.savedReplies} onChanged={() => setRev(r => r + 1)} />}
       <State loading={loading && !data} error={error} empty={!!data && data.rows.length === 0} onRetry={reload} />
       {data && data.rows.map((m: any) => <Message key={m.id} m={m} replies={data.savedReplies} onChanged={() => setRev(r => r + 1)} />)}
       {data && data.rows.length > 0 && <Pager page={page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}

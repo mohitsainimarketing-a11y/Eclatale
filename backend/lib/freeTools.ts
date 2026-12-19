@@ -48,6 +48,16 @@ export async function checkToolRateLimit(supabase: SupabaseClient, ip: string): 
   return (count || 0) < RATE_LIMIT_PER_HOUR;
 }
 
+/**
+ * A separate budget for one kind of request (the contact form), counted per IP in the last hour. The contact form
+ * must not share the free tools budget: someone who tried five tools could otherwise not write to us.
+ */
+export async function checkRateLimitFor(supabase: SupabaseClient, ip: string, tool: string, limit: number): Promise<boolean> {
+  const since = new Date(Date.now() - HOUR_MS).toISOString();
+  const { count } = await supabase.from('tool_usage_log').select('id', { count: 'exact', head: true }).eq('ip', ip).eq('tool', tool).gte('created_at', since);
+  return (count || 0) < limit;
+}
+
 export async function logToolUsage(supabase: SupabaseClient, ip: string, tool: string): Promise<void> {
   await supabase.from('tool_usage_log').insert({ ip, tool });
 }

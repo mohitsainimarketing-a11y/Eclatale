@@ -9,7 +9,7 @@ import { cachedSystem } from '../lib/promptCache';
 import { getDateContext } from '../lib/dateContext';
 import { getTrendContext, buildTrendPromptFragment } from '../lib/trendContext';
 import { isCreditsExhaustedError, creditsExhaustedBody } from '../lib/anthropicErrors';
-import { requireFeature } from '../lib/featureGates';
+import { requireFeature, getUserGates, checkDailyGenerationLimit, recordGeneration } from '../lib/featureGates';
 import { requireUser } from '../lib/verifyAuth';
 import { NO_DASH_RULE } from '../lib/writingStyles';
 import { MODELS } from '../lib/models';
@@ -42,6 +42,17 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     const locked = await requireFeature(supabase, userId, 'repurposeContent');
     if (locked) return res.status(403).json(locked);
+
+    // Optional per 24 hour cap from the plan limits. Repurposing counts toward the same cap as writing.
+    const { tier } = await getUserGates(supabase, userId);
+    const daily = await checkDailyGenerationLimit(supabase, userId, tier);
+    if (!daily.allowed) {
+      return res.status(429).json({
+        error: 'daily_generation_limit', used: daily.used, limit: daily.limit,
+        message: `You have used all ${daily.limit} of your AI generations for the last 24 hours. Please try again later.`,
+      });
+    }
+    void recordGeneration(supabase, userId, 'repurpose');
 
     const { data: profile } = await supabase.from('profiles').select('role, domain, goals').eq('id', userId).single();
     const role = profile?.role || 'professional';

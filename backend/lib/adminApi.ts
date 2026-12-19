@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAdmin, logAdminAction, type AdminContext } from './adminAuth';
 import type Anthropic from '@anthropic-ai/sdk';
-import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, requestsList, requestCreate, requestSetStatus, exportUserData } from './adminInbox';
+import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, savedReplyUpdate, savedReplyDelete, requestsList, requestCreate, requestSetStatus, exportUserData } from './adminInbox';
 import { subscribersList, campaignsList, campaignSave, campaignPreview, campaignTest, campaignSchedule, campaignCancel } from './adminNewsletter';
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
@@ -11,7 +11,8 @@ import { securityReview, signOutUser } from './adminSecurity';
 import { alertsList, alertAck, alertMute, alertsCheckNow } from './adminAlerts';
 import { healthOverview, segmentsSummary, segmentMembers, cohorts } from './adminInsights';
 import { announcementsList, announcementSave, announcementDelete } from './adminAnnouncements';
-import { flagsList, flagSave, flagDelete, plansView } from './adminFlags';
+import { flagsList, flagSave, flagDelete } from './adminFlags';
+import { plansEditor, planLimitsSave } from './adminPlans';
 import Stripe from 'stripe';
 import { health, cronSetActive, cronRun } from './adminHealth';
 import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
@@ -244,6 +245,8 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'inbox-draft') { if (!anthropic) throw new Error('AI not configured'); return res.json(await inboxDraft(anthropic, supabase, ctx, body)); }
     if (op === 'inbox-reply') return res.json(await inboxReply(supabase, ctx, body));
     if (op === 'saved-reply-add') return res.json(await savedReplyAdd(supabase, ctx, body));
+    if (op === 'saved-reply-update') return res.json(await savedReplyUpdate(supabase, ctx, body));
+    if (op === 'saved-reply-delete') return res.json(await savedReplyDelete(supabase, ctx, body));
     if (op === 'requests-list') return res.json(await requestsList(supabase, body));
     if (op === 'request-create') return res.json(await requestCreate(supabase, ctx, body));
     if (op === 'request-status') return res.json(await requestSetStatus(supabase, ctx, body));
@@ -271,7 +274,8 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'flags-list') return res.json(await flagsList(supabase));
     if (op === 'flag-save') return res.json(await flagSave(supabase, ctx, body));
     if (op === 'flag-delete') return res.json(await flagDelete(supabase, ctx, body));
-    if (op === 'plans-view') return res.json(await plansView(supabase));
+    if (op === 'plans-view') return res.json(await plansEditor(supabase));
+    if (op === 'plan-limits-save') return res.json(await planLimitsSave(supabase, ctx, body));
     if (op === 'revenue') return res.json(await revenueReport(new Stripe(process.env.STRIPE_SECRET_KEY!), supabase, undefined, body.refresh === true));
     if (op === 'ai-cost') return res.json(await aiCostReport(supabase, body));
     if (op === 'ai-budget-set') return res.json(await setBudget(supabase, ctx, body));

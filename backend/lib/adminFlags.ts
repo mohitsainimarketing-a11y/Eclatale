@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logAdminAction, type AdminContext } from './adminAuth';
-import { describeGates } from './featureGates';
 import { PLAN_PRICE_USD } from './adminAiCost';
 
 const reject = (status: number, message: string) => Object.assign(new Error(message), { status });
@@ -87,18 +86,4 @@ export async function flagDelete(supabase: SupabaseClient, ctx: AdminContext, q:
   if (error) throw new Error(error.message);
   resetFlagCache();
   return { ok: true };
-}
-
-/** Read only view of what each plan includes today, with how many people are on each. */
-export async function plansView(supabase: SupabaseClient) {
-  const tiers = Object.keys(PLAN_PRICE_USD);
-  const counts: Record<string, number> = {};
-  for (const t of tiers) {
-    const { count } = await supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('subscription_tier', t).is('deleted_at', null);
-    counts[t] = count || 0;
-  }
-  return {
-    plans: tiers.map(t => ({ tier: t, priceUsdMonthly: PLAN_PRICE_USD[t], users: counts[t], gates: describeGates(t) })),
-    note: 'This is a read only view. Plan limits live in the product code on both the server and the app, so they are changed with a release, not from here, to avoid locking paying people out by accident.',
-  };
 }

@@ -90,6 +90,8 @@ export default function Settings() {
   // Notifications state (persisted best-effort to profiles)
   const [notifBrief, setNotifBrief] = useState(true);
   const [notifReminders, setNotifReminders] = useState(true);
+  const [notifReengage, setNotifReengage] = useState(true);
+  const [notifPlan, setNotifPlan] = useState(true);
   const [notifPublish, setNotifPublish] = useState(true);
   const [notifSaved, setNotifSaved] = useState(false);
 
@@ -225,12 +227,14 @@ export default function Settings() {
     try {
       const { data: notifRow } = await supabase
         .from('profiles')
-        .select('notif_weekly_brief, notif_post_reminders, notif_publish_confirm')
+        .select('notif_weekly_brief, notif_post_reminders, notif_publish_confirm, notif_reengagement, notif_plan_notices')
         .eq('id', uid)
         .maybeSingle();
       if (notifRow) {
         if (typeof (notifRow as any).notif_weekly_brief === 'boolean') setNotifBrief((notifRow as any).notif_weekly_brief);
         if (typeof notifRow.notif_post_reminders === 'boolean') setNotifReminders(notifRow.notif_post_reminders);
+        if (typeof (notifRow as any).notif_reengagement === 'boolean') setNotifReengage((notifRow as any).notif_reengagement);
+        if (typeof (notifRow as any).notif_plan_notices === 'boolean') setNotifPlan((notifRow as any).notif_plan_notices);
         if (typeof notifRow.notif_publish_confirm === 'boolean') setNotifPublish(notifRow.notif_publish_confirm);
       }
     } catch { /* columns not present yet */ }
@@ -1090,6 +1094,8 @@ export default function Settings() {
                   {[
                     { label: 'The Monday Brief', desc: 'Monday 8am: 3 stories from your industry, a verified stat and a hook, each one tap from a draft', value: notifBrief, set: setNotifBrief, col: 'notif_weekly_brief' },
                     { label: 'Post reminders', desc: 'Gentle nudge when you haven\'t posted in a while', value: notifReminders, set: setNotifReminders, col: 'notif_post_reminders' },
+                    { label: 'Re-engagement emails', desc: 'A short note, with one story worth posting about, if you have been away for a week or more', value: notifReengage, set: setNotifReengage, col: 'notif_reengagement' },
+                    { label: 'Plan and limit notices', desc: 'A heads up when you reach your plan\'s weekly limit', value: notifPlan, set: setNotifPlan, col: 'notif_plan_notices' },
                     { label: 'Publish confirmations', desc: 'Email confirmation when a post is published to LinkedIn', value: notifPublish, set: setNotifPublish, col: 'notif_publish_confirm' },
                   ].map((n, i) => (
                     <div key={i} className="flex items-center justify-between">

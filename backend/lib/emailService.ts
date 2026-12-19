@@ -5,7 +5,9 @@ import { createClient } from '@supabase/supabase-js';
 
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
-type EmailType = 'confirmation' | 'password_reset' | 'welcome' | 'digest' | 'free_limit' | 'reengagement' | 'industry_briefing';
+import { type EmailType, PREFERENCE_COLUMN, TRANSACTIONAL_TYPES, NO_UNSUBSCRIBE_TYPES, unsubscribeTypeFor, addressLineHtml, demoUnsubscribeToken } from './emailPolicy';
+
+const API_BASE = 'https://api.eclatale.com';
 
 const TEMPLATE_FILE: Record<EmailType, string> = {
   confirmation: 'confirmation.html',
@@ -27,20 +29,10 @@ const SUBJECTS: Record<EmailType, string> = {
   industry_briefing: "What's working this week",
 };
 
-// Preference gating uses the existing notif_* boolean columns on profiles
-// (already wired to toggles in Settings.tsx) rather than a separate jsonb
-// column, so unsubscribing here matches what the in-app settings show.
-// welcome/free_limit have no dedicated toggle yet and always send.
-const PREFERENCE_COLUMN: Partial<Record<EmailType, 'notif_weekly_digest' | 'notif_post_reminders' | 'notif_industry_briefing'>> = {
-  digest: 'notif_weekly_digest',
-  reengagement: 'notif_post_reminders',
-  industry_briefing: 'notif_industry_briefing',
-};
+// Which switch controls which email, and which emails carry an unsubscribe link, lives in emailPolicy.ts.
 
 const FROM_NOREPLY = process.env.GMAIL_FROM_NOREPLY || 'hello@eclatale.com';
 const FROM_HELLO = process.env.GMAIL_FROM_HELLO || 'hello@eclatale.com';
-
-const TRANSACTIONAL_TYPES = new Set<EmailType>(['confirmation', 'password_reset']);
 
 let transactionalTransport: nodemailer.Transporter | null = null;
 let marketingTransport: nodemailer.Transporter | null = null;
@@ -127,16 +119,20 @@ async function send(
   }
 
   let unsubLine = '';
-  if (!TRANSACTIONAL_TYPES.has(emailType)) {
+  let headers: Record<string, string> | undefined;
+  const unsubType = unsubscribeTypeFor(emailType);
+  if (unsubType && !NO_UNSUBSCRIBE_TYPES.has(emailType)) {
     const token = await getUnsubscribeToken(userId);
-    const unsubscribeUrl = `https://eclatale.com/unsubscribe?token=${token}&type=${PREFERENCE_COLUMN[emailType] || emailType}`;
+    const unsubscribeUrl = `https://eclatale.com/unsubscribe?token=${token}&type=${unsubType}`;
     unsubLine = ` &middot; <a href="${unsubscribeUrl}" style="color:#9a92ad;">Unsubscribe</a>`;
+    // One click unsubscribe (RFC 8058), the same header the Monday Brief sends.
+    headers = { 'List-Unsubscribe': `<${API_BASE}/api/email/unsubscribe?token=${token}&type=${unsubType}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
   }
-  const html = renderEmail(emailType, bodyVars, { subject, UNSUB_LINE: unsubLine });
+  const html = renderEmail(emailType, bodyVars, { subject, UNSUB_LINE: unsubLine, ADDRESS_LINE: addressLineHtml() });
 
   const { transport, from } = getTransport(emailType);
   try {
-    await transport.sendMail({ from: `"Eclatale" <${from}>`, to, subject, html });
+    await transport.sendMail({ from: `"Eclatale" <${from}>`, to, subject, html, ...(headers ? { headers } : {}) });
     await logEmail(userId, emailType, to, 'sent');
     return { sent: true };
   } catch (error: any) {
@@ -329,6 +325,13 @@ function escapeHtml(s: string): string {
 
 // Standalone mailer for anonymous demo leads. No userId, no template system.
 export async function sendDemoLeadEmail(email: string, firstName: string, topic: string, postContent: string): Promise<void> {
+  // Honour an earlier unsubscribe, and never send a link that cannot work (no server secret means no valid token).
+  const { data: suppressed } = await supabase.from('email_suppressions').select('email').eq('email', email.trim().toLowerCase()).maybeSingle();
+  if (suppressed) return;
+  const unsubToken = demoUnsubscribeToken(email);
+  if (!unsubToken) return;
+  const unsubUrl = `https://eclatale.com/unsubscribe?token=${unsubToken}&type=demo&email=${encodeURIComponent(email.trim().toLowerCase())}`;
+  const oneClickUrl = `${API_BASE}/api/email/unsubscribe?token=${unsubToken}&type=demo&email=${encodeURIComponent(email.trim().toLowerCase())}`;
   const host = process.env.GMAIL_SMTP_HOST || 'smtp.gmail.com';
   const port = Number(process.env.GMAIL_SMTP_PORT || 587);
   const transport = nodemailer.createTransport({
@@ -368,7 +371,8 @@ export async function sendDemoLeadEmail(email: string, firstName: string, topic:
         <!-- Footer -->
         <tr><td style="padding:20px 0 0;text-align:center;">
           <p style="margin:0;font-size:12px;color:#9a92ad;">You received this because you tried the Eclatale LinkedIn demo.
-          &middot; <a href="https://eclatale.com/unsubscribe?email=${encodeURIComponent(email)}&type=demo" style="color:#9a92ad;">Unsubscribe</a></p>
+          &middot; <a href="${unsubUrl}" style="color:#9a92ad;">Unsubscribe</a></p>
+          ${addressLineHtml()}
         </td></tr>
       </table>
     </td></tr>
@@ -377,7 +381,8 @@ export async function sendDemoLeadEmail(email: string, firstName: string, topic:
 </html>`;
 
   try {
-    await transport.sendMail({ from: `"Eclatale" <${FROM_HELLO}>`, to: email, subject, html });
+    await transport.sendMail({ from: `"Eclatale" <${FROM_HELLO}>`, to: email, subject, html,
+      headers: { 'List-Unsubscribe': `<${oneClickUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
   } catch {
     // Fire-and-forget, so do not throw
   }

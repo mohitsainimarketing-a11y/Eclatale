@@ -3,6 +3,7 @@ import { logAdminAction, type AdminContext } from './adminAuth';
 import { health } from './adminHealth';
 import { sendRawEmail } from './emailService';
 import { todaySpend } from './adminAiCost';
+import { securityConditions } from './adminSecurity';
 
 const reject = (status: number, message: string) => Object.assign(new Error(message), { status });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,6 +24,7 @@ export async function evaluate(supabase: SupabaseClient, now = new Date()): Prom
   const since = new Date(now.getTime() - 8 * 86_400_000).toISOString();
   const { data: spend } = await supabase.from('ai_usage').select('cost_usd, created_at').gte('created_at', since).limit(100000);
   out.push(aiSpike((spend || []) as any[], now));
+  try { out.push(...await securityConditions(supabase, now)); } catch { /* a failing security check must not stop the other alerts */ }
   return out;
 }
 

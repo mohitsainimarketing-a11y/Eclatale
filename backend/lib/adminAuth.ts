@@ -37,6 +37,8 @@ export const OP_ROLES: Record<string, AccessRole[]> = {
   'announcements-list': ['admin'],
   'health-overview': ['admin'],
   'alerts-list': ['admin'],
+  'security-review': ['admin'],
+  'user-sign-out': ['admin'],
   'alert-ack': ['admin'],
   'alert-mute': ['admin'],
   'alerts-check-now': ['admin'],

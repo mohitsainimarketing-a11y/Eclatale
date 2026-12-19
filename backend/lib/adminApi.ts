@@ -7,6 +7,7 @@ import { subscribersList, campaignsList, campaignSave, campaignPreview, campaign
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
 import { revenueReport } from './adminRevenue';
+import { securityReview, signOutUser } from './adminSecurity';
 import { alertsList, alertAck, alertMute, alertsCheckNow } from './adminAlerts';
 import { healthOverview, segmentsSummary, segmentMembers, cohorts } from './adminInsights';
 import { announcementsList, announcementSave, announcementDelete } from './adminAnnouncements';
@@ -254,6 +255,8 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'campaign-test') return res.json(await campaignTest(supabase, ctx, body));
     if (op === 'campaign-schedule') return res.json(await campaignSchedule(supabase, ctx, body));
     if (op === 'campaign-cancel') return res.json(await campaignCancel(supabase, ctx, body));
+    if (op === 'security-review') return res.json(await securityReview(supabase));
+    if (op === 'user-sign-out') return res.json(await signOutUser(supabase, ctx, body));
     if (op === 'alerts-list') return res.json(await alertsList(supabase));
     if (op === 'alert-ack') return res.json(await alertAck(supabase, ctx, body));
     if (op === 'alert-mute') return res.json(await alertMute(supabase, ctx, body));

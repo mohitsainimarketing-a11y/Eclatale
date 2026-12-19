@@ -3,7 +3,7 @@ import { adminCall, getAdminRole } from './adminApi';
 import { getSupabase } from '../../lib/getSupabase';
 import { ConfirmDialog } from './ui';
 
-type Pending = null | { kind: 'plan' | 'trial' | 'suspend' | 'unsuspend' | 'welcome' | 'role' | 'delete' };
+type Pending = null | { kind: 'plan' | 'trial' | 'suspend' | 'unsuspend' | 'welcome' | 'role' | 'delete' | 'signout' };
 
 /** Account actions. Each one asks for confirmation, states what will happen, and is written to the audit log by the server. */
 export default function UserActions({ user, onDone }: { user: any; onDone: () => void }) {
@@ -44,7 +44,8 @@ export default function UserActions({ user, onDone }: { user: any; onDone: () =>
       if (pending.kind === 'welcome') r = await adminCall('user-resend-welcome', { userId: id });
       if (pending.kind === 'role') { await reauth(); r = await adminCall('user-set-role', { userId: id, role }); }
       if (pending.kind === 'delete') r = await adminCall('user-delete', { userId: id, confirmEmail: typed });
-      setOk(pending.kind === 'suspend' ? `Suspended. ${r.pausedPosts} scheduled post${r.pausedPosts === 1 ? '' : 's'} paused.` : 'Done.');
+      if (pending.kind === 'signout') r = await adminCall('user-sign-out', { userId: id });
+      setOk(pending.kind === 'signout' ? `Signed out of ${r.revoked} session${r.revoked === 1 ? '' : 's'}.` : pending.kind === 'suspend' ? `Suspended. ${r.pausedPosts} scheduled post${r.pausedPosts === 1 ? '' : 's'} paused.` : 'Done.');
       setPending(null); onDone();
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
@@ -67,6 +68,7 @@ export default function UserActions({ user, onDone }: { user: any; onDone: () =>
           <button className={btn} disabled={deleted} onClick={() => open('trial')}>Extend trial</button>
           {user.suspended_at ? <button className={btn} disabled={deleted} onClick={() => open('unsuspend')}>Unsuspend</button> : <button className={btn} disabled={deleted} onClick={() => open('suspend')}>Suspend</button>}
           <button className={btn} disabled={deleted} onClick={() => open('role')}>Set role</button>
+          <button className={btn} disabled={deleted} onClick={() => open('signout')}>Sign out everywhere</button>
           <button className={`${btn} !text-red-700 !border-red-300`} disabled={deleted} onClick={() => open('delete')}>Delete account</button>
         </>}
       </div>
@@ -75,8 +77,8 @@ export default function UserActions({ user, onDone }: { user: any; onDone: () =>
 
       {pending && (
         <ConfirmDialog busy={busy} disabled={disabled} danger={['suspend', 'delete'].includes(pending.kind)} onCancel={close} onConfirm={run}
-          title={{ plan: 'Change plan', trial: 'Extend trial', suspend: 'Suspend this user', unsuspend: 'Unsuspend this user', welcome: 'Resend welcome email', role: 'Set role', delete: 'Delete this account' }[pending.kind]}
-          confirmLabel={{ plan: 'Change plan', trial: 'Extend trial', suspend: 'Suspend', unsuspend: 'Unsuspend', welcome: 'Send email', role: 'Set role', delete: 'Delete account' }[pending.kind]}>
+          title={{ plan: 'Change plan', trial: 'Extend trial', suspend: 'Suspend this user', unsuspend: 'Unsuspend this user', welcome: 'Resend welcome email', role: 'Set role', delete: 'Delete this account', signout: 'Sign out everywhere' }[pending.kind]}
+          confirmLabel={{ plan: 'Change plan', trial: 'Extend trial', suspend: 'Suspend', unsuspend: 'Unsuspend', welcome: 'Send email', role: 'Set role', delete: 'Delete account', signout: 'Sign out' }[pending.kind]}>
           <p className="font-semibold">{user.email}</p>
           {pending.kind === 'plan' && <>
             <select className="input w-full" value={tier} onChange={e => setTier(e.target.value)} aria-label="New plan"><option value="free">Free</option><option value="individual">Individual</option></select>
@@ -86,6 +88,7 @@ export default function UserActions({ user, onDone }: { user: any; onDone: () =>
           {pending.kind === 'suspend' && <p>They cannot sign in, their scheduled posts are paused, and they get no emails until you unsuspend them.</p>}
           {pending.kind === 'unsuspend' && <p>They can sign in again. Paused posts go back to scheduled. Any whose time has passed wait for the user to approve them.</p>}
           {pending.kind === 'welcome' && <p>The welcome email is sent again now.</p>}
+          {pending.kind === 'signout' && <p>Every device and browser they are signed in on is signed out. They can sign in again with their password. To block sign in, suspend the account instead.</p>}
           {pending.kind === 'role' && <>
             <select className="input w-full" value={role} onChange={e => setRole(e.target.value)} aria-label="New role"><option value="user">User</option><option value="support">Support</option><option value="admin">Admin</option></select>
             <p>Admins can do everything. Support can view users and resend emails. Enter your authenticator code to confirm.</p>

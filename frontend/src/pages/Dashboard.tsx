@@ -11,6 +11,7 @@ import {
 import NotificationBell from '../components/NotificationBell';
 import { maybePromptPush } from '../lib/pushNotifications';
 import AppShell from '../components/AppShell';
+import NpsCard from '../components/NpsCard';
 import { useToast } from '../contexts/ToastContext';
 import { apiFetch } from '../lib/apiFetch';
 
@@ -248,6 +249,9 @@ export default function Dashboard() {
               <span className="w-1.5 h-1.5 rounded-full bg-brand-teal" /> Updated {timeAgo(overview.updatedAt)}
             </p>
           )}
+
+          {/* Asks only after 5 published posts and at most once every 90 days. Decided by the server. */}
+          <NpsCard className="mb-6" />
 
           {/* KPI row */}
           {!overview ? (

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, ExternalLink, Sparkles, ArrowRight, CalendarDays } from 'lucide-react';
 import { apiFetch } from '../../lib/apiFetch';
+import NpsCard from '../../components/NpsCard';
 import { Angle, GrowthJourneyResult, STAGE_META } from './types';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
@@ -168,6 +169,9 @@ export default function Phase3Publish({
             )}
           </div>
         )}
+
+        {/* Asks only after 5 published posts and at most once every 90 days. Decided by the server. */}
+        <NpsCard className="mb-4" />
 
         {/* Tomorrow's angle */}
         {tomorrowAngle && (

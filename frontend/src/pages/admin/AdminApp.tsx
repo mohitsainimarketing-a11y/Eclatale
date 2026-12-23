@@ -8,6 +8,7 @@ const QueueScreen = React.lazy(() => import('./OpsScreens').then(m => ({ default
 const HealthScreen = React.lazy(() => import('./HealthScreen'));
 const InboxScreen = React.lazy(() => import('./InboxScreen'));
 const RequestsScreen = React.lazy(() => import('./RequestsScreen'));
+const FeedbackScreen = React.lazy(() => import('./FeedbackScreen'));
 const NewsletterScreen = React.lazy(() => import('./NewsletterScreen'));
 const OverviewScreen = React.lazy(() => import('./OverviewScreen'));
 const TrafficScreen = React.lazy(() => import('./TrafficScreen'));
@@ -28,7 +29,7 @@ type Gate = 'loading' | 'signin' | 'denied' | 'enroll' | 'challenge' | 'ready' |
 const NAV: { label: string; live: boolean }[] = [
   { label: 'Overview', live: true }, { label: 'Users', live: true }, { label: 'Publishing queue', live: true },
   { label: 'System health', live: true }, { label: 'Emails', live: true }, { label: 'Newsletter', live: true },
-  { label: 'Traffic', live: true }, { label: 'Revenue', live: true }, { label: 'AI cost', live: true }, { label: 'Feature flags', live: true }, { label: 'Plans', live: true }, { label: 'Announcements', live: true }, { label: 'Cohorts', live: true }, { label: 'Health scores', live: true }, { label: 'Segments', live: true }, { label: 'Alerts', live: true }, { label: 'Security', live: true }, { label: 'Inbox', live: true }, { label: 'Data requests', live: true },
+  { label: 'Traffic', live: true }, { label: 'Revenue', live: true }, { label: 'AI cost', live: true }, { label: 'Feature flags', live: true }, { label: 'Plans', live: true }, { label: 'Announcements', live: true }, { label: 'Cohorts', live: true }, { label: 'Health scores', live: true }, { label: 'Segments', live: true }, { label: 'Alerts', live: true }, { label: 'Security', live: true }, { label: 'Inbox', live: true }, { label: 'Feedback', live: true }, { label: 'Data requests', live: true },
   { label: 'Audit log', live: true },
 ];
 
@@ -173,6 +174,7 @@ export default function AdminApp() {
             {section === 'Publishing queue' && <QueueScreen />}
             {section === 'System health' && <HealthScreen />}
             {section === 'Inbox' && <InboxScreen />}
+            {section === 'Feedback' && <FeedbackScreen />}
             {section === 'Data requests' && <RequestsScreen />}
             {section === 'Newsletter' && <NewsletterScreen />}
             {section === 'Emails' && <EmailsScreen />}

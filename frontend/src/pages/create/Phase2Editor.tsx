@@ -16,6 +16,7 @@ import { computePostQuality, computeOverallQuality, qualityLabel, qualityColor }
 import { CTA_TEMPLATES } from './hookCtaTemplates';
 import HookLibraryPanel from './HookLibraryPanel';
 import Avatar from '../../components/Avatar';
+import DraftFeedback from '../../components/DraftFeedback';
 import { useUndoStack } from '../../hooks/useUndoStack';
 import EmojiPickerLazy from './EmojiPickerLazy';
 import MoreStylesDrawer from './MoreStylesDrawer';
@@ -1395,6 +1396,13 @@ export default function Phase2Editor({
                     />
                   </div>
                 </div>
+
+                {/* Thumbs on the draft. Only once it is saved and finished writing. */}
+                {postId && content.trim() && !isGenerating && (
+                  <div className="border-t" style={{ borderColor: 'rgba(0,0,0,0.08)' }}>
+                    <DraftFeedback postId={postId} surface="editor" />
+                  </div>
+                )}
               </div>
 
               {/* Content signal + Best time (below card) */}
@@ -1778,6 +1786,12 @@ export default function Phase2Editor({
           </div>
         )}
       </div>
+
+      {postId && content.trim() && !isGenerating && (
+        <div className="md:hidden bg-white border-t flex-shrink-0" style={{ borderColor: '#F0EEF8' }}>
+          <DraftFeedback postId={postId} surface="editor" compact />
+        </div>
+      )}
 
       {/* ── Mobile bottom bar ── */}
       <div className="md:hidden bg-white border-t flex-shrink-0" style={{ borderColor: '#F0EEF8' }}>

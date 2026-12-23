@@ -13,10 +13,21 @@ test('an engaged person scores healthy and the score is explainable', () => {
   const h = computeHealth(person(), NOW);
   assert.equal(h.band, 'healthy'); assert.ok(h.score >= 85); assert.deepEqual(h.reasons, []);
 });
-test('an inactive person with nothing published scores at risk and says why', () => {
+test('an inactive person with nothing published is churning and the score says why', () => {
   const h = computeHealth(person({ lastActiveAt: ago(40), lastPostAt: ago(45), published30: 0, liConnected: false, personaDone: false }), NOW);
-  assert.equal(h.band, 'at_risk');
+  assert.equal(h.band, 'churning'); assert.ok(h.score < 40);
   assert.ok(h.reasons.includes('Inactive for 40 days') && h.reasons.includes('No published posts in 30 days') && h.reasons.includes('LinkedIn not connected'));
+});
+test('the middle band is at risk: 40 to 69 is at risk, 70 and up is healthy, under 40 is churning', () => {
+  // idle 12 days (18) + nothing published (0) + fully set up (20) + clean billing (20) = 58
+  const mid = computeHealth(person({ lastActiveAt: ago(12), lastPostAt: ago(12), published30: 0 }), NOW);
+  assert.equal(mid.score, 58); assert.equal(mid.band, 'at_risk');
+  // The same person with 2 published posts in 30 days (15 more points) = 73
+  const up = computeHealth(person({ lastActiveAt: ago(12), lastPostAt: ago(12), published30: 2 }), NOW);
+  assert.equal(up.score, 73); assert.equal(up.band, 'healthy');
+  // Not connected (-8) and idle 20 days (8): 8 + 0 + 12 + 20 = 40 exactly is at risk, not churning
+  const edge = computeHealth(person({ lastActiveAt: ago(20), lastPostAt: ago(20), published30: 0, liConnected: false }), NOW);
+  assert.equal(edge.score, 40); assert.equal(edge.band, 'at_risk');
 });
 test('people in their first week are new, not at risk', () => {
   const h = computeHealth(person({ createdAt: ago(2), lastActiveAt: null, lastPostAt: null, published30: 0, postsTotal: 0, publishedTotal: 0, liConnected: false, personaDone: false }), NOW);

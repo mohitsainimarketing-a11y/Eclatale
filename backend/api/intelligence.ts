@@ -53,6 +53,7 @@ import { checkBudget } from '../lib/adminAiCost';
 import { flagsForUser } from '../lib/adminFlags';
 import { announcementsForUser } from '../lib/adminAnnouncements';
 import { checkAlerts } from '../lib/adminAlerts';
+import { recordActivity, submitDraftFeedback, handleNps } from '../lib/feedback';
 
 const anthropic = createAnthropic();
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -820,6 +821,15 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'admin-api') return await handleAdminApi(supabase, req, res, anthropic);
     if (action === 'announcements-me') return res.json(await announcementsForUser(supabase, userId));
     if (action === 'flags-me') return res.json({ flags: await flagsForUser(supabase, userId) });
+    // Slice 2. userId here is always the one from the verified token, never from the request.
+    if (action === 'activity-ping') {
+      try { return res.json(await recordActivity(supabase, userId)); }
+      catch { return res.status(500).json({ error: 'Could not record activity' }); }
+    }
+    if (action === 'feedback-draft' || action === 'feedback-nps') {
+      try { return res.json(action === 'feedback-draft' ? await submitDraftFeedback(supabase, userId, body) : await handleNps(supabase, userId, body)); }
+      catch (e: any) { return res.status(e?.status || 500).json({ error: e?.status ? e.message : 'Could not save your feedback. Please try again.' }); }
+    }
     if (action === 'alerts-check') return res.json(await checkAlerts(supabase));
     if (action === 'ai-budget-check') return res.json(await checkBudget(supabase));
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));

@@ -33,6 +33,10 @@ export function UserDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-sm">
               <div><dt className="text-brand-muted">Signed up</dt><dd>{fmtDate(u.created_at)}</dd></div>
               <div><dt className="text-brand-muted">Last active</dt><dd>{fmtDate(u.last_active_at)}</dd></div>
+              {data.appOpens && (
+                <div><dt className="text-brand-muted">Opened the app</dt>
+                  <dd>{data.appOpens.days14} of the last 14 days{data.appOpens.estimatedDays > 0 ? <span className="block text-xs text-brand-muted">{data.appOpens.estimatedDays} estimated from posts and sign ins</span> : null}</dd></div>
+              )}
               <div><dt className="text-brand-muted">Posts published</dt><dd>{u.posts_published} of {u.posts_total}</dd></div>
               <div><dt className="text-brand-muted">Trial ends</dt><dd>{u.trial_ends_at ? fmtDate(u.trial_ends_at) : 'No trial'}</dd></div>
             </dl>

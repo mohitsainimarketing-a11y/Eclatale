@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { adminCall, downloadCsv, toCsv } from './adminApi';
+import { adminCall, downloadCsv, fmtDate, toCsv } from './adminApi';
 import { useAdminList } from './useAdminList';
 import { Badge, State, Table, Td, Th } from './ui';
 import { UserDetail } from './UsersScreen';
 
 const BAND: Record<string, { tone: 'green' | 'amber' | 'red' | 'gray'; label: string }> = {
-  healthy: { tone: 'green', label: 'Healthy' }, attention: { tone: 'amber', label: 'Needs attention' }, at_risk: { tone: 'red', label: 'At risk' }, new: { tone: 'gray', label: 'New' },
+  healthy: { tone: 'green', label: 'Healthy' }, at_risk: { tone: 'amber', label: 'At risk' }, churning: { tone: 'red', label: 'Churning' }, new: { tone: 'gray', label: 'New' },
 };
 
 function Person({ id, onBack }: { id: string; onBack: () => void }) { return <UserDetail id={id} onBack={onBack} />; }
@@ -19,16 +19,19 @@ export function UserHealthScreen() {
       <State loading={loading && !data} error={error} empty={false} onRetry={reload} />
       {data && (<>
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-3">
-          {(['healthy', 'attention', 'at_risk', 'new'] as const).map(b => (
+          {(['healthy', 'at_risk', 'churning', 'new'] as const).map(b => (
             <button key={b} onClick={() => setBand(band === b ? '' : b)} aria-pressed={band === b} className={`card p-4 text-left ${band === b ? 'ring-2 ring-purple-400' : ''}`}>
               <p className="text-xs font-semibold text-brand-muted uppercase">{BAND[b].label}</p><p className="text-2xl font-extrabold">{data.bands[b]}</p></button>))}
-          <div className="card p-4"><p className="text-xs font-semibold text-brand-muted uppercase">Paying and at risk</p><p className="text-2xl font-extrabold">{data.paidAtRisk}</p></div>
+          <div className="card p-4"><p className="text-xs font-semibold text-brand-muted uppercase">Paying and churning</p><p className="text-2xl font-extrabold">{data.paidChurning}</p></div>
         </div>
-        <p className="text-xs text-brand-muted mb-3">{data.note}{band ? ' Click the card again to clear the filter.' : ' Click a card to filter.'}</p>
+        <p className="text-xs text-brand-muted mb-1">{data.note}{band ? ' Click the card again to clear the filter.' : ' Click a card to filter.'}</p>
+        <p className="text-xs text-brand-muted mb-3">{data.trackingSince
+          ? `App opens have been counted since ${fmtDate(data.trackingSince)}. Earlier days are estimated from posts and sign ins, so early counts run low.`
+          : 'App opens are not being counted yet. Counts are estimated from posts and sign ins.'}</p>
         {data.people.length === 0 ? <p className="text-sm text-brand-muted">Nobody in this group.</p> :
-          <Table><thead><tr><Th>Person</Th><Th>Plan</Th><Th>Score</Th><Th>Group</Th><Th>Why</Th></tr></thead>
+          <Table><thead><tr><Th>Person</Th><Th>Plan</Th><Th>Score</Th><Th>Opened app, last 14 days</Th><Th>Group</Th><Th>Why</Th></tr></thead>
             <tbody>{data.people.map((p: any) => (
-              <tr key={p.id}><Td><button className="underline" onClick={() => setOpen(p.id)}>{p.email}</button></Td><Td>{p.tier}</Td><Td>{p.score}</Td>
+              <tr key={p.id}><Td><button className="underline" onClick={() => setOpen(p.id)}>{p.email}</button></Td><Td>{p.tier}</Td><Td>{p.score}</Td><Td>{p.activeDays14} of 14 days</Td>
                 <Td><Badge tone={BAND[p.band].tone}>{BAND[p.band].label}</Badge></Td><Td>{p.reasons.join('. ') || 'Nothing flagged'}</Td></tr>))}</tbody></Table>}
       </>)}
     </div>

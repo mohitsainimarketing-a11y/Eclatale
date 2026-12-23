@@ -183,11 +183,14 @@ export async function exportUserData(supabase: SupabaseClient, ctx: AdminContext
   const { unsubscribe_token: _t, ...safeProfile } = profile as any;
   const { data: au } = await supabase.auth.admin.getUserById(userId);
   const take = async (table: string, cols = '*') => ((await supabase.from(table).select(cols).eq('user_id', userId).limit(5000)).data || []);
-  const [posts, emails, notifications, persona, linkedin, publishLog, analytics] = await Promise.all([
+  const [posts, emails, notifications, persona, linkedin, publishLog, analytics, draftFeedback, npsResponses, activityDays] = await Promise.all([
     take('posts'), take('email_log', 'email_type, sent_at, status'), take('notifications'), take('persona_profiles'),
     take('linkedin_connections', 'linkedin_name, linkedin_headline, linkedin_location, connected_at, token_expires_at, follower_count, connection_count'),
     take('publish_log'), take('post_analytics'),
+    take('draft_feedback', 'post_id, rating, reason_tag, reason_text, surface, created_at, updated_at'),
+    take('nps_prompts', 'shown_at, outcome, score, comment, responded_at'),
+    take('user_activity_days', 'day, source'),
   ]);
   await logAdminAction(supabase, ctx, 'data_request.export', { type: 'user', id: userId });
-  return { exportedAt: new Date().toISOString(), email: au?.user?.email || null, profile: safeProfile, posts, emailsReceived: emails, notifications, brandProfile: persona, linkedinConnection: linkedin, publishLog, postAnalytics: analytics };
+  return { exportedAt: new Date().toISOString(), email: au?.user?.email || null, profile: safeProfile, posts, emailsReceived: emails, notifications, brandProfile: persona, linkedinConnection: linkedin, publishLog, postAnalytics: analytics, draftFeedback, npsResponses, appOpenDays: activityDays };
 }

@@ -27,7 +27,7 @@ export default function PrivacyPolicy() {
 
       <div className="max-w-2xl mx-auto px-5 md:px-8 py-12 md:py-16">
         <h1 className="h2 text-brand-dark mb-2">Privacy <span className="gradient-text">Policy</span></h1>
-        <p className="text-sm text-brand-muted mb-10">Last updated: December 5, 2026</p>
+        <p className="text-sm text-brand-muted mb-10">Last updated: December 20, 2026</p>
 
         <Section title="Who we are">
           <p>Eclatale ("we") is a business registered in Ontario, Canada, operated by its sole proprietor from Toronto, Ontario. Contact: {mailLink}.</p>
@@ -40,6 +40,7 @@ export default function PrivacyPolicy() {
             <li>Content you create in Eclatale: drafts, published posts, resumes and ideas.</li>
             <li>LinkedIn data, only if you connect your account through LinkedIn's official sign-in: your name, profile photo, LinkedIn member ID, and permission to publish posts that you choose to publish.</li>
             <li>Usage data: pages viewed and features used, to improve the product.</li>
+            <li>Feedback and activity: ratings and comments you submit about drafts, your answers to our occasional product survey, and the days you open the app, so we can improve drafts and understand how the product is used.</li>
             <li>Billing data: handled by Stripe. We never see or store full card numbers.</li>
           </ul>
         </Section>

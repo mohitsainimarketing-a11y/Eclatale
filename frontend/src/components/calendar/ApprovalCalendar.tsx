@@ -6,6 +6,7 @@ import {
 import { supabase } from '../../lib/supabaseClient';
 import { apiFetch } from '../../lib/apiFetch';
 import { useToast } from '../../contexts/ToastContext';
+import DraftFeedback from '../DraftFeedback';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
 const MAX_LENGTH = 3000;
@@ -225,6 +226,13 @@ function PostPanel({ post, userId, authorName, callApi, onClose, onChanged }: {
                 <button onClick={() => setExpanded(false)} className="text-[12px] text-brand-muted hover:text-brand-purple font-semibold mt-2">Show less</button>
               )}
               <p className="text-[10px] text-brand-muted mt-3">Close to how LinkedIn shows it. LinkedIn folds long posts behind "see more".</p>
+            </div>
+          )}
+
+          {/* Rates the draft the AI wrote. Needs a saved post, which every calendar post is. */}
+          {post.content?.trim() && (
+            <div className="rounded-xl border border-[rgba(0,0,0,0.08)] -mx-1">
+              <DraftFeedback postId={post.id} surface="calendar" compact />
             </div>
           )}
 

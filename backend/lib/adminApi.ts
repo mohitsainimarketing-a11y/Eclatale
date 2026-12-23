@@ -9,10 +9,11 @@ import { aiCostReport, setBudget } from './adminAiCost';
 import { revenueReport } from './adminRevenue';
 import { securityReview, signOutUser } from './adminSecurity';
 import { alertsList, alertAck, alertMute, alertsCheckNow } from './adminAlerts';
-import { healthOverview, segmentsSummary, segmentMembers, cohorts } from './adminInsights';
+import { healthOverview, segmentsSummary, segmentMembers, cohorts, trackingSince } from './adminInsights';
 import { announcementsList, announcementSave, announcementDelete } from './adminAnnouncements';
 import { flagsList, flagSave, flagDelete } from './adminFlags';
 import { plansEditor, planLimitsSave } from './adminPlans';
+import { feedbackOverview, feedbackList, feedbackThemesRefresh } from './feedback';
 import Stripe from 'stripe';
 import { health, cronSetActive, cronRun } from './adminHealth';
 import { changePlan, extendTrial, suspend, unsuspend, resendWelcome, setRole, deletePreview, softDelete } from './adminUserActions';
@@ -107,13 +108,16 @@ async function userDetail(supabase: SupabaseClient, ctx: AdminContext, userId: s
   const { data: user, error } = await supabase.from('admin_user_directory').select('*').eq('id', userId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!user) throw Object.assign(new Error('User not found'), { status: 404 });
-  const [posts, emails, notes, publishLog, prefs, brief] = await Promise.all([
+  const since14 = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
+  const [posts, emails, notes, publishLog, prefs, brief, activity, tracking] = await Promise.all([
     supabase.from('posts').select('id, status, schedule_status, topic, created_at, published_at, scheduled_for').eq('user_id', userId).order('created_at', { ascending: false }).limit(20),
     supabase.from('email_log').select('id, email_type, status, sent_at').eq('user_id', userId).order('sent_at', { ascending: false }).limit(20),
     supabase.from('user_notes').select('id, author_id, body, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(50),
     supabase.from('publish_log').select('id, action, success, error_message, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
     supabase.from('profiles').select('notif_weekly_brief, notif_weekly_digest, notif_post_reminders, notif_publish_confirm, growth_stage, total_posts_published, longest_streak').eq('id', userId).maybeSingle(),
     supabase.from('brief_sends').select('kind, week_start, status').eq('user_id', userId).order('week_start', { ascending: false }).limit(5),
+    supabase.from('user_activity_days').select('day, source').eq('user_id', userId).gt('day', since14).order('day', { ascending: false }),
+    trackingSince(supabase),
   ]);
   // Tokens are never selected or returned. Only whether LinkedIn is connected and when the token lapses.
   await logAdminAction(supabase, ctx, 'user.view', { type: 'user', id: userId });
@@ -123,6 +127,7 @@ async function userDetail(supabase: SupabaseClient, ctx: AdminContext, userId: s
     ...(publishLog.data || []).map((l: any) => ({ at: l.created_at, kind: l.success ? `Publish ${l.action}` : `Publish failed (${l.action})`, detail: l.error_message || '' })),
   ].filter(t => t.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
   return { user, posts: posts.data || [], emails: emails.data || [], notes: notes.data || [], preferences: prefs.data, briefSends: brief.data || [], timeline,
+    appOpens: { days14: (activity.data || []).length, estimatedDays: (activity.data || []).filter((d: any) => d.source === 'backfill').length, trackingSince: tracking },
     aiCost: 'Per user AI cost arrives with the AI usage ledger in Phase 2.' };
 }
 
@@ -274,6 +279,9 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'flags-list') return res.json(await flagsList(supabase));
     if (op === 'flag-save') return res.json(await flagSave(supabase, ctx, body));
     if (op === 'flag-delete') return res.json(await flagDelete(supabase, ctx, body));
+    if (op === 'feedback-overview') return res.json(await feedbackOverview(supabase, body));
+    if (op === 'feedback-list') return res.json(await feedbackList(supabase, body));
+    if (op === 'feedback-themes-refresh') { if (!anthropic) throw new Error('AI not configured'); return res.json(await feedbackThemesRefresh(anthropic, supabase, ctx)); }
     if (op === 'plans-view') return res.json(await plansEditor(supabase));
     if (op === 'plan-limits-save') return res.json(await planLimitsSave(supabase, ctx, body));
     if (op === 'revenue') return res.json(await revenueReport(new Stripe(process.env.STRIPE_SECRET_KEY!), supabase, undefined, body.refresh === true));

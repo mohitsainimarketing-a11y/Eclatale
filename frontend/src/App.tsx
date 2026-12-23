@@ -6,6 +6,7 @@ import { SidebarProvider } from './contexts/SidebarContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { lazyRoute } from './lib/lazyRoute';
 import { trackVisit } from './lib/trafficTracker';
+import { pingActivity } from './lib/activityPing';
 
 function PageLoader() {
   return (
@@ -93,7 +94,15 @@ function PageViewTracker() {
   useEffect(() => {
     trackEvent('page_view', { page_path: location.pathname });
     trackVisit(location.pathname);
+    // Counts a signed in person opening the app, once a day. Does nothing on marketing, legal and admin pages.
+    pingActivity(location.pathname);
   }, [location]);
+  // A tab left open overnight counts as a new day when the person comes back to it.
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') pingActivity(window.location.pathname); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
   return null;
 }
 

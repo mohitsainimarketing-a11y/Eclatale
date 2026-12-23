@@ -8,6 +8,8 @@ export interface Signals {
   id: string; email: string; createdAt: string; lastActiveAt: string | null; tier: string; status: string | null; trialEndsAt: string | null;
   cancelAtPeriodEnd: boolean; suspended: boolean; postsTotal: number; published30: number; publishedTotal: number; lastPostAt: string | null;
   liConnected: boolean; tokenExpiresAt: string | null; personaDone: boolean; aiCalls30: number; aiCost30: number; failedPublishes30: number;
+  /** Days in the last 14 the person opened the app. Counting started when app opens began being recorded. */
+  activeDays14?: number;
 }
 
 const ms = (s: string | null) => (s ? new Date(s).getTime() : null);
@@ -20,7 +22,7 @@ export function inactiveDays(u: Signals, now: number): number | null {
   return last ? Math.floor((now - last) / DAY) : null;
 }
 
-export interface Health { score: number; band: 'healthy' | 'attention' | 'at_risk' | 'new'; reasons: string[] }
+export interface Health { score: number; band: 'healthy' | 'at_risk' | 'churning' | 'new'; reasons: string[] }
 
 /**
  * A 0 to 100 score built from four visible parts, so it can be explained to a person:
@@ -50,7 +52,7 @@ export function computeHealth(u: Signals, now = Date.now()): Health {
   }
   const score = Math.max(0, Math.min(100, recency + output + setup + Math.max(0, risk)));
   const age = daysSince(u.createdAt, now) ?? 999;
-  const band = age < 7 ? 'new' : score >= 70 ? 'healthy' : score >= 40 ? 'attention' : 'at_risk';
+  const band = age < 7 ? 'new' : score >= 70 ? 'healthy' : score >= 40 ? 'at_risk' : 'churning';
   return { score, band, reasons };
 }
 
@@ -82,13 +84,22 @@ async function signals(supabase: SupabaseClient): Promise<Signals[]> {
 
 export async function healthOverview(supabase: SupabaseClient, q: Record<string, any>, now = Date.now()) {
   const rows = (await signals(supabase)).map(u => ({ u, h: computeHealth(u, now) }));
-  const bands = { healthy: 0, attention: 0, at_risk: 0, new: 0 };
+  const bands = { healthy: 0, at_risk: 0, churning: 0, new: 0 };
   for (const r of rows) bands[r.h.band]++;
-  const filter = ['healthy', 'attention', 'at_risk', 'new'].includes(String(q.band)) ? String(q.band) : null;
+  const filter = ['healthy', 'at_risk', 'churning', 'new'].includes(String(q.band)) ? String(q.band) : null;
   const list = rows.filter(r => !filter || r.h.band === filter).sort((a, b) => a.h.score - b.h.score).slice(0, 100)
-    .map(r => ({ id: r.u.id, email: r.u.email, tier: r.u.tier, score: r.h.score, band: r.h.band, reasons: r.h.reasons, inactiveDays: inactiveDays(r.u, now) }));
-  const paidAtRisk = rows.filter(r => isPaid(r.u) && r.h.band === 'at_risk').length;
-  return { total: rows.length, bands, paidAtRisk, people: list, note: 'Score out of 100: recency 35, published posts 25, setup 20, billing and reliability 20. People in their first 7 days show as new.' };
+    .map(r => ({ id: r.u.id, email: r.u.email, tier: r.u.tier, score: r.h.score, band: r.h.band, reasons: r.h.reasons, inactiveDays: inactiveDays(r.u, now), activeDays14: r.u.activeDays14 ?? 0 }));
+  const paidChurning = rows.filter(r => isPaid(r.u) && r.h.band === 'churning').length;
+  return {
+    total: rows.length, bands, paidChurning, people: list, trackingSince: await trackingSince(supabase),
+    note: 'Score out of 100: recency 35, published posts 25, setup 20, billing and reliability 20. Healthy is 70 and up, at risk 40 to 69, churning under 40. People in their first 7 days show as new.',
+  };
+}
+
+/** The day real app opens started being recorded. Before it, the 14 day count is only an estimate from posts and sign ins. */
+export async function trackingSince(supabase: SupabaseClient): Promise<string | null> {
+  const { data } = await supabase.from('user_activity_days').select('first_seen_at').eq('source', 'app').order('first_seen_at', { ascending: true }).limit(1).maybeSingle();
+  return (data as any)?.first_seen_at ?? null;
 }
 
 export async function segmentsSummary(supabase: SupabaseClient, now = Date.now()) {

@@ -12,6 +12,7 @@ import NotificationBell from '../components/NotificationBell';
 import { maybePromptPush } from '../lib/pushNotifications';
 import AppShell from '../components/AppShell';
 import NpsCard from '../components/NpsCard';
+import ActivationChecklist from '../components/ActivationChecklist';
 import { useToast } from '../contexts/ToastContext';
 import { apiFetch } from '../lib/apiFetch';
 
@@ -250,6 +251,7 @@ export default function Dashboard() {
             </p>
           )}
 
+          <ActivationChecklist className="mb-6" />
           {/* Asks only after 5 published posts and at most once every 90 days. Decided by the server. */}
           <NpsCard className="mb-6" />
 

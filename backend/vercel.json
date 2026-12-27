@@ -70,6 +70,7 @@
     { "source": "/api/t", "destination": "/api/intelligence?action=track" },
     { "source": "/api/contact", "destination": "/api/intelligence?action=contact-submit" },
     { "source": "/api/activity/ping", "destination": "/api/intelligence?action=activity-ping" },
+    { "source": "/api/onboarding/status", "destination": "/api/intelligence?action=onboarding-status" },
     { "source": "/api/feedback/draft", "destination": "/api/intelligence?action=feedback-draft" },
     { "source": "/api/feedback/nps", "destination": "/api/intelligence?action=feedback-nps" },
     { "source": "/api/admin/newsletter-process", "destination": "/api/intelligence?action=newsletter-process" },

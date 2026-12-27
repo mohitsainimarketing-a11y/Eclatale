@@ -50,6 +50,7 @@ import { processCampaigns, subscribeWithConsent, unsubscribeNewsletter } from '.
 import { submitContact } from '../lib/adminInbox';
 import { recordVisit } from '../lib/adminTraffic';
 import { checkBudget } from '../lib/adminAiCost';
+import { onboardingStatus } from '../lib/onboarding';
 import { flagsForUser } from '../lib/adminFlags';
 import { announcementsForUser } from '../lib/adminAnnouncements';
 import { checkAlerts } from '../lib/adminAlerts';
@@ -826,6 +827,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'activity-ping') {
       try { return res.json(await recordActivity(supabase, userId)); }
       catch { return res.status(500).json({ error: 'Could not record activity' }); }
+    }
+    if (action === 'onboarding-status') {
+      try { return res.json(await onboardingStatus(supabase, userId)); }
+      catch { return res.status(500).json({ error: 'Could not load your checklist' }); }
     }
     if (action === 'feedback-draft' || action === 'feedback-nps') {
       try { return res.json(action === 'feedback-draft' ? await submitDraftFeedback(supabase, userId, body) : await handleNps(supabase, userId, body)); }

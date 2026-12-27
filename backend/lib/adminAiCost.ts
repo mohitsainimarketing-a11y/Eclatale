@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logAdminAction, type AdminContext } from './adminAuth';
+import { getCaps } from './aiGuard';
 import { sendRawEmail } from './emailService';
 
 const reject = (status: number, message: string) => Object.assign(new Error(message), { status });
@@ -32,6 +33,7 @@ export async function aiCostReport(supabase: SupabaseClient, q: Record<string, a
     topUsers: (r.topUsers || []).map((u: any) => ({ ...u, ...flagUser(u.tier, Number(u.cost), days) })),
     haikuShare: r.totals.calls ? Math.round((haiku / Number(r.totals.calls)) * 100) : null,
     budget: { dailyUsd: budget, spentTodayUsd: today },
+    caps: await getCaps(supabase),
     note: 'History starts the day the ledger went live. Costs use configured per token prices, and models without a configured price are shown as estimated.',
   };
 }

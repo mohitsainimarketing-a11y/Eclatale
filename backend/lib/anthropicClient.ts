@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { recordUsage } from './aiLedger';
+import { guardAiCall } from './aiGuard';
 
 /**
  * Shared Anthropic client factory.
@@ -17,6 +18,8 @@ export function createAnthropic(): Anthropic {
   const create = messages.create.bind(messages);
   const stream = messages.stream.bind(messages);
   messages.create = async (body: any, options?: any) => {
+    const verdict = await guardAiCall();
+    if (!verdict.allowed) throw Object.assign(new Error(verdict.message), { status: 429, code: 'ai_cap_reached' });
     const started = Date.now();
     const result = await create({ thinking: { type: 'disabled' }, ...body }, options);
     if (!body?.stream) await recordUsage(String(body?.model || result?.model || 'unknown'), result?.usage, Date.now() - started);

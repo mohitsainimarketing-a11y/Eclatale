@@ -6,6 +6,7 @@ import { inboxList, inboxSetStatus, inboxDraft, inboxReply, savedReplyAdd, saved
 import { subscribersList, campaignsList, campaignSave, campaignPreview, campaignTest, campaignSchedule, campaignCancel } from './adminNewsletter';
 import { trafficReport, trends } from './adminTraffic';
 import { aiCostReport, setBudget } from './adminAiCost';
+import { setAiCaps } from './aiGuard';
 import { revenueReport } from './adminRevenue';
 import { securityReview, signOutUser } from './adminSecurity';
 import { alertsList, alertAck, alertMute, alertsCheckNow } from './adminAlerts';
@@ -292,6 +293,7 @@ export async function handleAdminApi(supabase: SupabaseClient, req: VercelReques
     if (op === 'revenue') return res.json(await revenueReport(new Stripe(process.env.STRIPE_SECRET_KEY!), supabase, undefined, body.refresh === true));
     if (op === 'ai-cost') return res.json(await aiCostReport(supabase, body));
     if (op === 'ai-budget-set') return res.json(await setBudget(supabase, ctx, body));
+    if (op === 'ai-caps-set') return res.json(await setAiCaps(supabase, ctx, body));
     if (op === 'traffic') return res.json(await trafficReport(supabase, body));
     if (op === 'trends') return res.json(await trends(supabase, body));
     if (op === 'health') return res.json(await health(supabase));

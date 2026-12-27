@@ -16,6 +16,13 @@ export default function AiCostScreen() {
     try { await adminCall('ai-budget-set', { dailyUsd: val.trim() === '' ? null : Number(val) }); setEdit(false); setRev(r => r + 1); } catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
+  const [cf, setCf] = useState(''); const [cp, setCp] = useState(''); const [hs, setHs] = useState(false); const [capMsg, setCapMsg] = useState(''); const [capBusy, setCapBusy] = useState(false);
+  React.useEffect(() => { if (data?.caps) { setCf(String(data.caps.freeUsd)); setCp(String(data.caps.paidUsd)); setHs(!!data.caps.hardStop); } }, [data?.caps?.freeUsd, data?.caps?.paidUsd, data?.caps?.hardStop]);
+  const saveCaps = async () => {
+    setCapBusy(true); setCapMsg('');
+    try { await adminCall('ai-caps-set', { freeUsd: Number(cf), paidUsd: Number(cp), hardStop: hs }); setCapMsg('Saved and logged.'); setRev(r => r + 1); } catch (e: any) { setCapMsg(e.message); }
+    setCapBusy(false);
+  };
   const t = data?.totals;
   return (
     <div>
@@ -34,7 +41,20 @@ export default function AiCostScreen() {
             <p className="text-xs text-brand-muted">{usd(data.budget.spentTodayUsd)} spent today (UTC day)</p>
             <button className="underline text-xs mt-1" onClick={() => { setVal(data.budget.dailyUsd ? String(data.budget.dailyUsd) : ''); setErr(''); setEdit(true); }}>Change budget</button></div>
         </div>
-        {t.unpricedCalls > 0 && <p className="text-xs text-amber-800 mb-3">{t.unpricedCalls} calls used a model with no configured price, so their cost is an estimate. Set the price in AI_PRICES_JSON for exact numbers.</p>}
+        {data.caps && (
+          <div className="card p-4 mb-4">
+            <h3 className="font-bold mb-1">Daily AI caps per person</h3>
+            <p className="text-xs text-brand-muted mb-3">When someone's AI spend reaches their cap, new AI requests stop until midnight UTC and they see a short message. The check can lag by about a minute. If the check itself fails, requests go through.</p>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm">Free plan, US dollars<input className="input block !w-28 !py-1.5 mt-1" inputMode="decimal" value={cf} onChange={e => { setCf(e.target.value); setCapMsg(''); }} /></label>
+              <label className="text-sm">Individual plan, US dollars<input className="input block !w-28 !py-1.5 mt-1" inputMode="decimal" value={cp} onChange={e => { setCp(e.target.value); setCapMsg(''); }} /></label>
+              <label className="text-sm flex items-center gap-2 pb-2"><input type="checkbox" checked={hs} onChange={e => { setHs(e.target.checked); setCapMsg(''); }} />Pause AI for everyone when the daily budget is reached</label>
+              <button className="btn-primary !py-1.5 !px-4 text-sm" disabled={capBusy} onClick={saveCaps}>{capBusy ? 'Saving...' : 'Save caps'}</button>
+              {capMsg && <span className={`text-sm ${capMsg.startsWith('Saved') ? 'text-green-700' : 'text-red-600'}`} role="status">{capMsg}</span>}
+            </div>
+            {hs && !data.budget.dailyUsd && <p className="text-xs text-amber-800 mt-2">The pause only works once a daily budget is set above.</p>}
+          </div>)}
+        {t.unpricedCalls > 0 &&<p className="text-xs text-amber-800 mb-3">{t.unpricedCalls} calls used a model with no configured price, so their cost is an estimate. Set the price in AI_PRICES_JSON for exact numbers.</p>}
         {data.daily.length > 0 && <div className="mb-4"><BarChart label="Spend per day (USD)" color="#7c5cfc" data={data.daily.map((d: any) => ({ day: d.day, value: Number(Number(d.cost).toFixed(3)) }))} /></div>}
 
         <div className="grid lg:grid-cols-2 gap-4 mb-4">

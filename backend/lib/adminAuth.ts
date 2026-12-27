@@ -58,6 +58,7 @@ export const OP_ROLES: Record<string, AccessRole[]> = {
   'feedback-list': ['admin'],
   'feedback-themes-refresh': ['admin'],
   'ai-budget-set': ['admin'],
+  'ai-caps-set': ['admin'],
   trends: ['admin', 'support'],
   'inbox-list': ['admin', 'support'],
   'inbox-status': ['admin', 'support'],

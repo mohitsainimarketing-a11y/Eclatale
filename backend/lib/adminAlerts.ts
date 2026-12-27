@@ -24,8 +24,20 @@ export async function evaluate(supabase: SupabaseClient, now = new Date()): Prom
   const since = new Date(now.getTime() - 8 * 86_400_000).toISOString();
   const { data: spend } = await supabase.from('ai_usage').select('cost_usd, created_at').gte('created_at', since).limit(100000);
   out.push(aiSpike((spend || []) as any[], now));
+  const { data: nl } = await supabase.from('admin_settings').select('value').eq('key', 'nightly_last_run').maybeSingle();
+  out.push(nightlyCondition((nl as any)?.value, now));
   try { out.push(...await securityConditions(supabase, now)); } catch { /* a failing security check must not stop the other alerts */ }
   return out;
+}
+
+/** The nightly job: fires when its last run had a failed step, or when it has not run for 36 hours. No record yet means no alert. */
+export function nightlyCondition(v: any, now: Date): Condition {
+  const at = v?.at ? new Date(v.at).getTime() : NaN;
+  const stale = Number.isFinite(at) && now.getTime() - at > 36 * HOUR;
+  const failed = Object.entries(v?.steps || {}).filter(([, s]: any) => s && s.ok === false).map(([k]) => k.replace(/_/g, ' '));
+  const bad = v?.ok === false || failed.length > 0;
+  const detail = bad ? `These steps failed on the last run: ${failed.join(', ') || 'unknown'}. Open Health scores and press Run now.` : stale ? 'The nightly job has not run for over 36 hours.' : 'Last run was clean.';
+  return { key: 'nightly:last_run', severity: 'warning', title: bad ? 'The nightly admin job had a failure' : 'The nightly admin job is overdue', detail, firing: !!v && (bad || stale) };
 }
 
 /** Today's AI spend against the average of the 7 days before it. Needs at least $1 to matter. */

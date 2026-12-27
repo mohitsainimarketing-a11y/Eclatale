@@ -10,10 +10,10 @@ const PERMANENT_BAN = '876000h'; // about 100 years; Supabase has no permanent f
 export const PLAN_TIERS = ['free', 'individual'] as const;
 export const ROLES = ['user', 'support', 'admin'] as const;
 
-interface Target { id: string; email: string; first_name: string | null; access_role: string; suspended_at: string | null; deleted_at: string | null;
+export interface Target { id: string; email: string; first_name: string | null; access_role: string; suspended_at: string | null; deleted_at: string | null;
   subscription_tier: string; trial_ends_at: string | null; stripe_subscription_id: string | null; }
 
-async function loadTarget(supabase: SupabaseClient, userId: string): Promise<Target> {
+export async function loadTarget(supabase: SupabaseClient, userId: string): Promise<Target> {
   if (!UUID.test(userId)) throw reject(400, 'Bad user id');
   const { data: p } = await supabase.from('profiles')
     .select('id, first_name, access_role, suspended_at, deleted_at, subscription_tier, trial_ends_at, stripe_subscription_id').eq('id', userId).maybeSingle();
@@ -131,6 +131,27 @@ export async function deletePreview(supabase: SupabaseClient, userId: string) {
   };
 }
 
+/** Cancels a Stripe subscription right away. A subscription Stripe no longer has counts as already cancelled. */
+export async function cancelStripeSubscription(subscriptionId: string): Promise<void> {
+  try { await new Stripe(process.env.STRIPE_SECRET_KEY!).subscriptions.cancel(subscriptionId); }
+  catch (e: any) { if (e?.code !== 'resource_missing') throw new Error(`Stripe cancel failed, nothing else was changed: ${String(e?.message || e).slice(0, 160)}`); }
+}
+
+/**
+ * The deletion itself, shared by the admin action and the account owner's own request. Billing first: if Stripe
+ * fails we stop, so nobody keeps being charged for a deleted account. The account stays recoverable for 30 days,
+ * then the purge job removes it.
+ */
+export async function applySoftDelete(supabase: SupabaseClient, t: Target, deletedBy: string, cancelSub: (id: string) => Promise<void> = cancelStripeSubscription) {
+  if (t.stripe_subscription_id) await cancelSub(t.stripe_subscription_id);
+  await supabase.from('linkedin_connections').delete().eq('user_id', t.id);
+  await supabase.from('posts').update({ schedule_status: 'cancelled' }).eq('user_id', t.id).in('schedule_status', ['scheduled', 'needs_approval', 'paused', 'publishing']);
+  // Block sign in before marking the account deleted: if this fails nothing is half deleted and a retry works.
+  const ban = await supabase.auth.admin.updateUserById(t.id, { ban_duration: PERMANENT_BAN });
+  if (ban.error) throw new Error(`Login block failed: ${ban.error.message}`);
+  await supabase.from('profiles').update({ deleted_at: new Date().toISOString(), deleted_by: deletedBy, subscription_tier: 'free', subscription_status: 'cancelled' }).eq('id', t.id);
+}
+
 export async function softDelete(supabase: SupabaseClient, ctx: AdminContext, q: Record<string, any>) {
   const t = await loadTarget(supabase, String(q.userId));
   if (t.id === ctx.userId) throw reject(409, 'You cannot delete your own account here');
@@ -140,20 +161,7 @@ export async function softDelete(supabase: SupabaseClient, ctx: AdminContext, q:
 
   await logAdminAction(supabase, ctx, 'user.delete', { type: 'user', id: t.id }, { email: t.email, mode: 'soft', hardDeleteAfterDays: 30 });
 
-  // Billing first: if Stripe fails we stop, so nobody keeps being charged for a deleted account.
-  if (t.stripe_subscription_id) {
-    try {
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-      await stripe.subscriptions.cancel(t.stripe_subscription_id);
-    } catch (e: any) {
-      if (e?.code !== 'resource_missing') throw new Error(`Stripe cancel failed, nothing else was changed: ${String(e?.message || e).slice(0, 160)}`);
-    }
-  }
-  await supabase.from('linkedin_connections').delete().eq('user_id', t.id);
-  await supabase.from('posts').update({ schedule_status: 'cancelled' }).eq('user_id', t.id).in('schedule_status', ['scheduled', 'needs_approval', 'paused', 'publishing']);
-  await supabase.from('profiles').update({ deleted_at: new Date().toISOString(), deleted_by: ctx.userId, subscription_tier: 'free', subscription_status: 'cancelled' }).eq('id', t.id);
-  const ban = await supabase.auth.admin.updateUserById(t.id, { ban_duration: PERMANENT_BAN });
-  if (ban.error) throw new Error(`Login block failed: ${ban.error.message}`);
+  await applySoftDelete(supabase, t, ctx.userId);
   await logAdminAction(supabase, ctx, 'user.delete.completed', { type: 'user', id: t.id });
   return { ok: true };
 }

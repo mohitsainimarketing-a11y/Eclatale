@@ -7,6 +7,7 @@ import {
 import { SearchableDropdown, ROLES, INDUSTRIES, SENIORITY_LEVELS, TIMEZONES } from '../components/ProfileDropdowns';
 import AppShell from '../components/AppShell';
 import { apiFetch } from '../lib/apiFetch';
+import DeleteAccountModal from '../components/DeleteAccountModal';
 
 const supabase = createClient(
   process.env.REACT_APP_SUPABASE_URL!,
@@ -1156,22 +1157,7 @@ export default function Settings() {
       </div>
 
       {/* Delete Account Modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-5">
-          <div className="card p-6 max-w-md w-full animate-slideUp">
-            <h3 className="text-lg font-bold text-brand-dark mb-2">Delete your account?</h3>
-            <p className="text-sm text-brand-muted mb-5">
-              This action cannot be undone. All your posts, persona data, and connected accounts will be permanently removed.
-            </p>
-            <p className="text-sm text-brand-dark mb-5">
-              To delete your account, please contact support at <a href="mailto:info@eclatale.com" className="text-brand-purple font-semibold">info@eclatale.com</a>
-            </p>
-            <div className="flex gap-3 justify-end">
-              <button onClick={() => setShowDeleteModal(false)} className="btn-ghost text-sm">Cancel</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showDeleteModal && <DeleteAccountModal email={userEmail} onClose={() => setShowDeleteModal(false)} />}
 
       {/* Cancel Subscription Modal */}
       {showCancelModal && (

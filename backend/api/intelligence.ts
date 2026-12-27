@@ -51,6 +51,7 @@ import { submitContact } from '../lib/adminInbox';
 import { recordVisit } from '../lib/adminTraffic';
 import { checkBudget } from '../lib/adminAiCost';
 import { onboardingStatus } from '../lib/onboarding';
+import { deleteOwnAccount } from '../lib/accountDeletion';
 import { runLifecycleEmails } from '../lib/lifecycleEmails';
 import { flagsForUser } from '../lib/adminFlags';
 import { announcementsForUser } from '../lib/adminAnnouncements';
@@ -829,6 +830,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'activity-ping') {
       try { return res.json(await recordActivity(supabase, userId)); }
       catch { return res.status(500).json({ error: 'Could not record activity' }); }
+    }
+    if (action === 'delete-account') {
+      try { return res.json(await deleteOwnAccount(supabase, userId, body.confirmEmail)); }
+      catch (e: any) { return res.status(e?.status || 500).json({ error: e?.status ? e.message : 'We could not delete your account. Nothing was changed. Please try again or contact us.' }); }
     }
     if (action === 'onboarding-status') {
       try { return res.json(await onboardingStatus(supabase, userId)); }

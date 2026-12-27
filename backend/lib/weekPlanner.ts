@@ -241,7 +241,7 @@ export async function generateWeek(
   written.forEach((w, i) => {
     if (w.status === 'fulfilled' && w.value.length > 80 && w.value.length <= 3000) {
       rows.push({
-        user_id: userId, content: w.value, topic: plans[i].topic, tone: 'professional', content_type: 'linkedin-post',
+        user_id: userId, content: w.value, original_content: w.value, topic: plans[i].topic, tone: 'professional', content_type: 'linkedin-post',
         source: AUTOPILOT_SOURCE, status: 'draft', scheduled_for: times[i].toISOString(), schedule_status: 'needs_approval',
       });
     } else {

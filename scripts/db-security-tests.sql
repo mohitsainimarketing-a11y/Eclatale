@@ -118,3 +118,86 @@ begin
 
   raise exception 'ROLLED BACK: %', res;
 end $$;
+
+-- ============================================================================================================
+-- Slice 3 (20261229): health snapshots, cohorts, AI quality, posts.original_content / edit_ratio.
+-- Rolled back. Expect every line to read OK. Run as the postgres role through execute_sql.
+-- ============================================================================================================
+do $$
+declare uid uuid; pid uuid; res text := ''; n int; t text;
+begin
+  select id into uid from auth.users limit 1;
+  insert into public.posts (user_id, content, original_content, status) values (uid, 'edited text', 'draft text', 'published') returning id into pid;
+
+  -- Browser roles never reach the four new tables or the four functions.
+  foreach t in array array['user_health_daily','segment_counts_daily','cohort_weekly','ai_quality_weekly'] loop
+    execute 'set local role authenticated';
+    begin execute format('select count(*) from public.%I', t); res := res || t || ' read: ALLOWED (BAD); ';
+    exception when insufficient_privilege then res := res || t || ' read: blocked OK; '; end;
+    execute 'reset role';
+  end loop;
+  foreach t in array array['admin_build_cohort_weekly(4)','admin_build_ai_quality(4)','admin_health_trend(30)','admin_user_signals()'] loop
+    execute 'set local role authenticated';
+    begin execute 'select * from public.' || t; res := res || t || ': ALLOWED (BAD); ';
+    exception when insufficient_privilege then res := res || t || ': blocked OK; '; end;
+    execute 'reset role';
+  end loop;
+
+  -- A user may write original_content on their own post, but never edit_ratio (it is a server measurement).
+  execute 'set local role authenticated';
+  execute format('set local request.jwt.claims = %L', json_build_object('sub', uid, 'role', 'authenticated')::text);
+  update public.posts set original_content = 'new draft' where id = pid; get diagnostics n = row_count;
+  res := res || 'own original_content rows=' || n || '; ';
+  begin update public.posts set edit_ratio = 0 where id = pid; res := res || 'user sets edit_ratio: ALLOWED (BAD); ';
+  exception when insufficient_privilege then res := res || 'user sets edit_ratio: blocked OK; '; end;
+  begin insert into public.posts (user_id, content, edit_ratio) values (uid, 'x', 0); res := res || 'insert with edit_ratio: ALLOWED (BAD); ';
+  exception when insufficient_privilege then res := res || 'insert with edit_ratio: blocked OK; '; end;
+  update public.posts set content = 'still editable' where id = pid; get diagnostics n = row_count;
+  res := res || 'own content edit rows=' || n || '; ';
+  execute 'reset role';
+
+  -- The server can write it, and the builders are idempotent.
+  execute 'set local role service_role';
+  update public.posts set edit_ratio = 44 where id = pid; get diagnostics n = row_count;
+  res := res || 'service_role sets edit_ratio rows=' || n || '; ';
+  perform public.admin_build_cohort_weekly(26); select count(*) into n from public.cohort_weekly;
+  res := res || 'cohort rows first=' || n || '; ';
+  perform public.admin_build_cohort_weekly(26);
+  res := res || 'cohort rows second=' || (select count(*) from public.cohort_weekly) || ' (must equal first); ';
+  perform public.admin_build_ai_quality(4);
+  res := res || 'quality weeks=' || (select count(*) from public.ai_quality_weekly) || '; ';
+  execute 'reset role';
+
+  raise exception 'ROLLED BACK: %', res;
+end $$;
+
+-- ============================================================================================================
+-- Two-user access test across the main per-user tables. Rolled back. Run before and after any RLS change:
+-- the output must be identical. Replace the two uuids with two real, different users.
+-- Expect: A reads only A rows, B reads only B rows, signed-out reads nothing, and A cannot write B's rows.
+-- ============================================================================================================
+do $$
+declare a uuid; b uuid; res text := ''; t text; n int; bad int := 0; ok int := 0; who text; me uuid; seen int; mine int;
+begin
+  select id into a from auth.users order by created_at limit 1;
+  select id into b from auth.users where id <> a order by created_at limit 1;
+  foreach t in array array['posts','profiles','post_versions','publish_log','notifications','push_subscriptions','draft_feedback','nps_prompts','user_activity_days','contact_messages','data_requests','newsletter_sends','disputes','refunds','intelligence_cache','post_analytics','user_pattern_cache'] loop
+    foreach who in array array['a','b','anon'] loop
+      me := case who when 'a' then a when 'b' then b else null end;
+      execute case when who = 'anon' then 'set local role anon' else 'set local role authenticated' end;
+      execute format('set local request.jwt.claims = %L', json_build_object('sub', me, 'role', case when who = 'anon' then 'anon' else 'authenticated' end)::text);
+      begin
+        execute format('select count(*) from public.%I', t) into seen;
+        if who = 'anon' then if seen = 0 then ok := ok + 1; else bad := bad + 1; res := res || t || ' anon sees ' || seen || ' (BAD); '; end if;
+        else
+          begin execute format('select count(*) from public.%I where user_id is distinct from %L', t, me) into mine;
+          exception when undefined_column then mine := 0; end;
+          if mine = 0 then ok := ok + 1; else bad := bad + 1; res := res || t || ' ' || who || ' sees others rows (BAD); '; end if;
+        end if;
+      exception when insufficient_privilege then ok := ok + 1; end;
+      execute 'reset role';
+    end loop;
+  end loop;
+  res := res || 'checks ok=' || ok || ' bad=' || bad;
+  raise exception 'ROLLED BACK: %', res;
+end $$;

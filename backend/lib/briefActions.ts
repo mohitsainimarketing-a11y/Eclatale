@@ -78,7 +78,7 @@ async function createDraft(anthropic: Anthropic, supabase: SupabaseClient, t: Ac
   }
   // A plain draft: never scheduled, never published from here.
   const { data: post, error } = await supabase.from('posts').insert({
-    user_id: t.user_id, content: text, topic: topic || 'From your Monday Brief', status: 'draft',
+    user_id: t.user_id, content: text, original_content: text, topic: topic || 'From your Monday Brief', status: 'draft',
     source: 'monday_brief', mode: 'brief', tone: p.tone && p.tone !== 'as_is' ? p.tone : null, email_send_id: t.send_id,
   }).select('id').single();
   if (error || !post) throw new Error('Could not save the draft.');

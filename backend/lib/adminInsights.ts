@@ -10,7 +10,18 @@ export interface Signals {
   liConnected: boolean; tokenExpiresAt: string | null; personaDone: boolean; aiCalls30: number; aiCost30: number; failedPublishes30: number;
   /** Days in the last 14 the person opened the app. Counting started when app opens began being recorded. */
   activeDays14?: number;
+  /** Thumbs down given to drafts in the last 30 days. */
+  thumbsDown30?: number;
+  /** The person's latest answered NPS score, or null when they have never answered. */
+  npsScore?: number | null;
+  /** Posts published in the last 30 days where more than 40 percent of the AI's words were changed. */
+  heavyEdits30?: number;
 }
+
+/** Settings an admin can change. Stored in admin_settings. */
+export interface InsightsConfig { heavyEditorMin: number }
+export const DEFAULT_CONFIG: InsightsConfig = { heavyEditorMin: 3 };
+export const HEAVY_EDITOR_MIN_RANGE = { min: 1, max: 50 };
 
 const ms = (s: string | null) => (s ? new Date(s).getTime() : null);
 const daysSince = (s: string | null, now: number) => (s ? Math.floor((now - new Date(s).getTime()) / DAY) : null);
@@ -56,7 +67,7 @@ export function computeHealth(u: Signals, now = Date.now()): Health {
   return { score, band, reasons };
 }
 
-export interface SegmentDef { key: string; label: string; help: string; match: (u: Signals, now: number) => boolean }
+export interface SegmentDef { key: string; label: string; help: string; match: (u: Signals, now: number, cfg?: InsightsConfig) => boolean; describe?: (cfg: InsightsConfig) => string }
 export const SEGMENTS: SegmentDef[] = [
   { key: 'payment_failing', label: 'Payment failing', help: 'Subscription is past due. Worth a personal email.', match: u => u.status === 'past_due' },
   { key: 'trial_ending', label: 'Trial ending in 3 days', help: 'On a trial that ends within 3 days.', match: (u, n) => u.status === 'trialing' && (ms(u.trialEndsAt) ?? 0) > n && (ms(u.trialEndsAt) ?? 0) <= n + 3 * DAY },
@@ -67,6 +78,11 @@ export const SEGMENTS: SegmentDef[] = [
   { key: 'failing_publishes', label: 'Publishing keeps failing', help: '2 or more failed publishes in 30 days.', match: u => u.failedPublishes30 >= 2 },
   { key: 'token_expiring', label: 'LinkedIn connection expired or expiring', help: 'Expired, or expiring within 7 days. Scheduled posts will fail.', match: (u, n) => u.liConnected && (ms(u.tokenExpiresAt) ?? Infinity) < n + 7 * DAY },
   { key: 'power_users', label: 'Power users', help: '8 or more published posts in 30 days. Good for testimonials and feedback.', match: u => u.published30 >= 8 },
+  { key: 'thumbs_down_repeat', label: 'Rated drafts down 2+ times', help: 'Gave a thumbs down to 2 or more drafts in 30 days. Worth asking what is wrong with the drafts.', match: u => (u.thumbsDown30 ?? 0) >= 2 },
+  { key: 'nps_detractors', label: 'NPS detractors', help: 'Their latest NPS answer was 0 to 6. Worth a personal reply.', match: u => typeof u.npsScore === 'number' && u.npsScore <= 6 },
+  { key: 'heavy_editors', label: 'Heavy editors', help: 'Rewrite most of the AI draft before posting.',
+    describe: cfg => `Changed more than 40 percent of the words in ${cfg.heavyEditorMin} or more published posts in 30 days. They may need a better voice setup.`,
+    match: (u, _n, cfg) => (u.heavyEdits30 ?? 0) >= (cfg?.heavyEditorMin ?? DEFAULT_CONFIG.heavyEditorMin) },
   { key: 'heavy_ai_free', label: 'Free plan, heavy AI use', help: 'Free people costing more than $1 of AI in 30 days.', match: u => !isPaid(u) && u.aiCost30 > 1 },
 ];
 
@@ -80,6 +96,32 @@ async function signals(supabase: SupabaseClient): Promise<Signals[]> {
   const rows = ((data || []) as Signals[]).filter(u => !u.suspended);
   cache = { at: Date.now(), rows };
   return rows;
+}
+
+/** Signals read straight from the database, ignoring the one minute cache. Used by the nightly snapshot. */
+export async function freshSignals(supabase: SupabaseClient): Promise<Signals[]> { cache = null; return signals(supabase); }
+
+/** Admin editable settings. A failed read falls back to the defaults so the segments page still opens. */
+export async function loadInsightsConfig(supabase: SupabaseClient): Promise<InsightsConfig> {
+  try {
+    const { data } = await supabase.from('admin_settings').select('value').eq('key', 'heavy_editor_min').maybeSingle();
+    const n = Number((data as any)?.value?.min);
+    return { heavyEditorMin: Number.isInteger(n) && n >= HEAVY_EDITOR_MIN_RANGE.min && n <= HEAVY_EDITOR_MIN_RANGE.max ? n : DEFAULT_CONFIG.heavyEditorMin };
+  } catch { return { ...DEFAULT_CONFIG }; }
+}
+
+/** How many heavily edited posts in 30 days make someone a heavy editor. Audited, and the audit entry comes first. */
+export async function setHeavyEditorMin(supabase: SupabaseClient, ctx: AdminContext, q: Record<string, any>) {
+  const n = typeof q.min === 'number' ? q.min : /^\d{1,3}$/.test(String(q.min ?? '')) ? Number(q.min) : NaN;
+  if (!Number.isInteger(n) || n < HEAVY_EDITOR_MIN_RANGE.min || n > HEAVY_EDITOR_MIN_RANGE.max) {
+    throw reject(400, `Enter a whole number from ${HEAVY_EDITOR_MIN_RANGE.min} to ${HEAVY_EDITOR_MIN_RANGE.max}`);
+  }
+  const before = await loadInsightsConfig(supabase);
+  await logAdminAction(supabase, ctx, 'segments.heavy_editor_min', { type: 'setting', id: 'heavy_editor_min' }, { from: before.heavyEditorMin, to: n });
+  const { error } = await supabase.from('admin_settings').upsert({ key: 'heavy_editor_min', value: { min: n }, updated_by: ctx.userId, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  resetInsightsCache();
+  return { ok: true, heavyEditorMin: n };
 }
 
 export async function healthOverview(supabase: SupabaseClient, q: Record<string, any>, now = Date.now()) {
@@ -104,13 +146,25 @@ export async function trackingSince(supabase: SupabaseClient): Promise<string | 
 
 export async function segmentsSummary(supabase: SupabaseClient, now = Date.now()) {
   const rows = await signals(supabase);
-  return { total: rows.length, segments: SEGMENTS.map(s => ({ key: s.key, label: s.label, help: s.help, count: rows.filter(u => s.match(u, now)).length })) };
+  const config = await loadInsightsConfig(supabase);
+  // Daily counts for the last 30 days, oldest first. Empty until the nightly job has run.
+  let trend: Record<string, number[]> = {}; let trendFrom: string | null = null;
+  try {
+    const since = new Date(now - 30 * DAY).toISOString().slice(0, 10);
+    const { data } = await supabase.from('segment_counts_daily').select('day, segment_key, count').gte('day', since).order('day', { ascending: true }).limit(5000);
+    for (const r of (data || []) as any[]) { (trend[r.segment_key] ||= []).push(Number(r.count)); if (!trendFrom || r.day < trendFrom) trendFrom = r.day; }
+  } catch { trend = {}; }
+  return {
+    total: rows.length, config, trend, trendFrom,
+    segments: SEGMENTS.map(s => ({ key: s.key, label: s.label, help: s.describe ? s.describe(config) : s.help, count: rows.filter(u => s.match(u, now, config)).length })),
+  };
 }
 
 export async function segmentMembers(supabase: SupabaseClient, ctx: AdminContext, q: Record<string, any>, now = Date.now()) {
   const def = SEGMENTS.find(s => s.key === String(q.key));
   if (!def) throw reject(400, 'Unknown segment');
-  const members = (await signals(supabase)).filter(u => def.match(u, now));
+  const config = await loadInsightsConfig(supabase);
+  const members = (await signals(supabase)).filter(u => def.match(u, now, config));
   if (q.export === true) await logAdminAction(supabase, ctx, 'segment.export', { type: 'segment', id: def.key }, { count: members.length });
   const rows = members.slice(0, 500).map(u => ({ id: u.id, email: u.email, tier: u.tier, health: computeHealth(u, now).score, inactiveDays: inactiveDays(u, now), published30: u.published30, createdAt: u.createdAt }));
   return { key: def.key, label: def.label, count: members.length, truncated: members.length > 500, members: rows };
@@ -121,13 +175,37 @@ export async function cohorts(supabase: SupabaseClient, q: Record<string, any>, 
   const { data, error } = await supabase.rpc('admin_cohorts', { p_weeks: weeks });
   if (error) throw new Error(error.message);
   const today = new Date(now);
+  const metric = (['posted', 'app', 'published'] as const).find(m => m === q.metric) ?? 'posted';
+
+  // The stored weekly table, rebuilt every night. Missing or unreadable means we fall back to the live numbers.
+  const stored = new Map<string, { active: number; appTracked: boolean }>();
+  let builtAt: string | null = null;
+  try {
+    const { data: cw } = await supabase.from('cohort_weekly').select('cohort_week, week_offset, active_posted, active_app, published, app_tracked, built_at').limit(5000);
+    const col = metric === 'app' ? 'active_app' : metric === 'published' ? 'published' : 'active_posted';
+    for (const r of (cw || []) as any[]) {
+      stored.set(`${r.cohort_week}:${r.week_offset}`, { active: Number(r[col]), appTracked: !!r.app_tracked });
+      if (!builtAt || r.built_at > builtAt) builtAt = r.built_at;
+    }
+  } catch { stored.clear(); }
+  const usedStored = stored.size > 0;
+
   const rows = ((data || []) as any[]).map(c => {
     const start = new Date(c.cohort + 'T00:00:00Z').getTime();
     const elapsed = Math.floor((now - start) / (7 * DAY)); // week 0 is the signup week
     const by: Record<number, number> = {}; for (const r of c.retention) by[r.week] = r.active;
-    const retention = Array.from({ length: Math.min(elapsed, 25) + 1 }, (_, k) => ({ week: k, active: by[k] ?? 0, pct: c.size ? Math.round(((by[k] ?? 0) / c.size) * 100) : 0 }));
+    const retention = Array.from({ length: Math.min(elapsed, 25) + 1 }, (_, k) => {
+      const s = usedStored ? stored.get(`${c.cohort}:${k}`) : undefined;
+      const active = s ? s.active : (by[k] ?? 0);
+      return { week: k, active, pct: c.size ? Math.round((active / c.size) * 100) : 0, estimated: metric === 'app' && !!s && !s.appTracked };
+    });
     return { cohort: c.cohort, size: c.size, stages: c.stages, retention };
   });
-  return { weeks, asOf: today.toISOString(), cohorts: rows,
-    note: 'Active means the person created at least one post that week. Opening the app without posting is not counted, because we only keep the latest visit time.' };
+  const NOTES: Record<string, string> = {
+    posted: 'Active means the person created at least one post that week.',
+    app: 'Active means the person opened the app that week. Weeks marked as estimated come from before app opens were recorded, so they are built from posts and sign ins and run low.',
+    published: 'Active means the person published at least one post to LinkedIn that week.',
+  };
+  return { weeks, metric, metricApplied: usedStored ? metric : 'posted', source: usedStored ? 'stored' : 'live', builtAt, asOf: today.toISOString(), cohorts: rows,
+    note: usedStored ? NOTES[metric] : 'Stored weekly numbers are not built yet, so this shows live numbers where active means the person created at least one post that week.' };
 }

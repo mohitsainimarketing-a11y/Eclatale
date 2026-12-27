@@ -53,6 +53,7 @@ import { checkBudget } from '../lib/adminAiCost';
 import { flagsForUser } from '../lib/adminFlags';
 import { announcementsForUser } from '../lib/adminAnnouncements';
 import { checkAlerts } from '../lib/adminAlerts';
+import { runNightly } from '../lib/adminNightly';
 import { recordActivity, submitDraftFeedback, handleNps } from '../lib/feedback';
 
 const anthropic = createAnthropic();
@@ -69,7 +70,7 @@ const CRON_ACTIONS = new Set([
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
   'streak-risk-cron', 'publish-scheduled-posts', 'monday-brief-prepare', 'monday-brief-send',
   // Operator test send, run from the database with the vaulted scheduler secret.
-  'monday-brief-send-one', 'purge-deleted-users', 'newsletter-process', 'ai-budget-check', 'alerts-check',
+  'monday-brief-send-one', 'purge-deleted-users', 'newsletter-process', 'ai-budget-check', 'alerts-check', 'admin-nightly',
 ]);
 // Run by the operator, with ADMIN_SECRET.
 const ADMIN_ACTIONS = new Set(['trigger-digest', 'weekly-industry-briefing', 'brief-admin-summary']);
@@ -831,6 +832,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       catch (e: any) { return res.status(e?.status || 500).json({ error: e?.status ? e.message : 'Could not save your feedback. Please try again.' }); }
     }
     if (action === 'alerts-check') return res.json(await checkAlerts(supabase));
+    if (action === 'admin-nightly') return res.json(await runNightly(supabase));
     if (action === 'ai-budget-check') return res.json(await checkBudget(supabase));
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));
     if (action === 'track') { try { await recordVisit(supabase, req); } catch { /* never block a page for analytics */ } return res.status(204).end(); }

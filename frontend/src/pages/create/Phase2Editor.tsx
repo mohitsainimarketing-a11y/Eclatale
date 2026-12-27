@@ -290,11 +290,11 @@ export default function Phase2Editor({
   // Regenerating rewrites the same draft row rather than piling up new ones.
   const savePost = useCallback(async (postContent: string) => {
     if (postIdRef.current) {
-      await supabase.from('posts').update({ content: postContent }).eq('id', postIdRef.current);
+      await supabase.from('posts').update({ content: postContent, original_content: postContent }).eq('id', postIdRef.current);
       return;
     }
     const { data: inserted } = await supabase.from('posts').insert({
-      user_id: userId, content: postContent, topic: currentTopic(), tone: 'professional', content_type: 'linkedin-post', source: 'auto',
+      user_id: userId, content: postContent, original_content: postContent, topic: currentTopic(), tone: 'professional', content_type: 'linkedin-post', source: 'auto',
     }).select('id').single();
     if (inserted) { postIdRef.current = inserted.id; setPostId(inserted.id); }
   }, [userId, currentTopic]);
@@ -419,7 +419,7 @@ export default function Phase2Editor({
       if (!overrideInstruction) setAriaInput('');
       checkedRef.current = false;
       if (postId) {
-        await supabase.from('posts').update({ content: data.content }).eq('id', postId);
+        await supabase.from('posts').update({ content: data.content, original_content: data.content }).eq('id', postId);
         await saveVersion('Before AI refinement').catch(() => {});
       }
     } catch (e: any) {
@@ -470,7 +470,7 @@ export default function Phase2Editor({
       commitEdit(data.content);
       checkedRef.current = false;
       if (postId) {
-        await supabase.from('posts').update({ content: data.content }).eq('id', postId);
+        await supabase.from('posts').update({ content: data.content, original_content: data.content }).eq('id', postId);
         await saveVersion('Before humanize').catch(() => {});
       }
       showToast('success', 'AI tells removed. Post humanized.');
@@ -550,7 +550,7 @@ export default function Phase2Editor({
     commitEdit(pendingDiff.after);
     checkedRef.current = false;
     if (postId) {
-      await supabase.from('posts').update({ content: pendingDiff.after }).eq('id', postId);
+      await supabase.from('posts').update({ content: pendingDiff.after, original_content: pendingDiff.after }).eq('id', postId);
       await saveVersion(`Before: ${pendingDiff.label}`).catch(() => {});
     }
     setPendingDiff(null);
@@ -563,7 +563,7 @@ export default function Phase2Editor({
     setVariantsOpen(false);
     checkedRef.current = false;
     // Supabase query builders are lazy: without await the update never fires.
-    if (postId) await supabase.from('posts').update({ content: variantContent }).eq('id', postId);
+    if (postId) await supabase.from('posts').update({ content: variantContent, original_content: variantContent }).eq('id', postId);
   };
 
   // ── Toolbar helpers ──────────────────────────────────────────────────────

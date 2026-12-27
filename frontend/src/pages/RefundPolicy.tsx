@@ -14,7 +14,7 @@ export default function RefundPolicy() {
 
       <div className="max-w-2xl mx-auto px-5 md:px-8 py-12 md:py-16">
         <h1 className="h2 text-brand-dark mb-2">Refund <span className="gradient-text">Policy</span></h1>
-        <p className="text-sm text-brand-muted mb-10">Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+        <p className="text-sm text-brand-muted mb-10">Last updated: December 26, 2026</p>
 
         <div className="space-y-4 mb-10">
           <div className="card p-6 flex items-start gap-4">

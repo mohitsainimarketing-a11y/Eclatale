@@ -305,6 +305,12 @@ export default function Auth({ defaultIsLogin = false }: { defaultIsLogin?: bool
                 {loading ? 'Please wait...' : isLogin ? 'Sign In' : 'Create Account'}
               </button>
 
+              <p className="text-center text-xs text-brand-muted mt-3">
+                By continuing{isLogin ? '' : ' with email or Google'}, you agree to our{' '}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">Terms of Service</a> and{' '}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Privacy Policy</a>.
+              </p>
+
               <p className="text-center text-sm text-brand-muted mt-5">
                 {isLogin ? "Don't have an account? " : 'Already have an account? '}
                 <a

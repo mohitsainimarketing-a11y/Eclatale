@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { sendWelcomeEmail } from '../lib/emailService';
 import { createNotification } from '../lib/notifications';
 import { requireUser } from '../lib/verifyAuth';
+import { periodEndIso, refundEligibility, hasLiveSubscription, refundableCharge, existingRefund } from '../lib/billingHelpers';
 
 export const config = {
   api: { bodyParser: false },
@@ -36,6 +37,8 @@ async function getOrCreateCustomer(userId: string, email: string): Promise<strin
 
 async function createCheckout(userId: string, email: string, priceId: string, applyLaunchPromo: boolean) {
   const price = priceId === 'annual' ? ANNUAL_PRICE_ID : priceId === 'monthly' ? MONTHLY_PRICE_ID : priceId;
+  const { data: existing } = await supabase.from('profiles').select('stripe_subscription_id, subscription_status, subscription_tier').eq('id', userId).maybeSingle();
+  if (hasLiveSubscription(existing)) throw Object.assign(new Error('You already have a subscription. Manage it from Settings.'), { status: 409 });
   const customerId = await getOrCreateCustomer(userId, email);
 
   const useAutoPromo = applyLaunchPromo && !!LAUNCH50_PROMO_CODE_ID;
@@ -48,6 +51,7 @@ async function createCheckout(userId: string, email: string, priceId: string, ap
     ...(useAutoPromo ? { discounts: [{ promotion_code: LAUNCH50_PROMO_CODE_ID! }] } : { allow_promotion_codes: true }),
     subscription_data: {
       trial_period_days: 7,
+      trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
       metadata: { userId, eclatale_tier: 'individual' },
     },
     payment_method_collection: 'if_required',
@@ -95,7 +99,7 @@ async function cancelSubscription(userId: string, reason: string, feedback: stri
     cancel_at_period_end: true,
   });
 
-  const accessUntil = new Date((subscription as any).current_period_end * 1000).toISOString();
+  const accessUntil = periodEndIso(subscription) || profile.current_period_end || new Date().toISOString();
 
   await supabase.from('profiles').update({
     cancel_at_period_end: true,
@@ -106,14 +110,6 @@ async function cancelSubscription(userId: string, reason: string, feedback: stri
   return { cancelledAt: new Date().toISOString(), accessUntil };
 }
 
-function refundEligibility(firstChargeAt: string | null): 'auto' | 'review' | 'declined' {
-  if (!firstChargeAt) return 'declined';
-  const days = (Date.now() - new Date(firstChargeAt).getTime()) / (24 * 60 * 60 * 1000);
-  if (days <= 7) return 'auto';
-  if (days <= 30) return 'review';
-  return 'declined';
-}
-
 async function requestRefund(userId: string, reason: string, details: string) {
   const { data: profile } = await supabase
     .from('profiles')
@@ -121,6 +117,12 @@ async function requestRefund(userId: string, reason: string, details: string) {
     .eq('id', userId)
     .maybeSingle();
   if (!profile?.stripe_customer_id) throw new Error('No billing account found for this user');
+
+  const { data: prior } = await supabase.from('refunds').select('status, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(10);
+  const already = existingRefund(prior || []);
+  if (already) return already.status === 'completed'
+    ? { status: 'approved', message: 'Your refund was already processed and should appear in 5-10 business days.' }
+    : { status: 'pending_review', message: 'We already have your refund request and will follow up within 48 hours.' };
 
   const eligibility = refundEligibility(profile.first_charge_at);
 
@@ -136,15 +138,15 @@ async function requestRefund(userId: string, reason: string, details: string) {
   }
 
   // eligibility === 'auto'
-  const invoices = await stripe.invoices.list({ customer: profile.stripe_customer_id, limit: 1, status: 'paid' });
-  const paymentIntentId = (invoices.data[0] as any)?.payment_intent;
-  if (!paymentIntentId) {
+  const charges = await stripe.charges.list({ customer: profile.stripe_customer_id, limit: 10 });
+  const charge = refundableCharge(charges.data as any[]);
+  if (!charge) {
     await supabase.from('refunds').insert({ user_id: userId, reason, details, status: 'pending', auto_approved: false });
     return { status: 'pending_review', message: 'Could not locate your latest charge automatically; our team will process this manually.' };
   }
 
   const refund = await stripe.refunds.create({
-    payment_intent: paymentIntentId,
+    charge: charge.id,
     reason: 'requested_by_customer',
     metadata: { userId, reason },
   });
@@ -200,11 +202,10 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
   const patch: Record<string, any> = {
     subscription_status: subscription.status,
     cancel_at_period_end: subscription.cancel_at_period_end,
-    current_period_end: new Date((subscription as any).current_period_end * 1000).toISOString(),
   };
-  if (subscription.cancel_at_period_end) {
-    patch.subscription_cancels_at = new Date((subscription as any).current_period_end * 1000).toISOString();
-  }
+  const end = periodEndIso(subscription);
+  if (end) patch.current_period_end = end;
+  if (subscription.cancel_at_period_end && end) patch.subscription_cancels_at = end;
   await supabase.from('profiles').update(patch).eq('id', profile.id);
 }
 
@@ -280,6 +281,13 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: `Webhook signature verification failed` });
   }
 
+  const claim = await supabase.from('stripe_events').insert({ id: event.id, type: event.type });
+  if (claim.error) {
+    if (claim.error.code === '23505') return res.status(200).json({ received: true, duplicate: true });
+    console.error('Webhook claim failed:', claim.error.message);
+    return res.status(500).json({ error: 'Could not record event' });
+  }
+
   try {
     switch (event.type) {
       case 'checkout.session.completed':
@@ -306,6 +314,8 @@ async function handleWebhook(req: VercelRequest, res: VercelResponse) {
     }
   } catch (err: any) {
     console.error(`Webhook handler error for ${event.type}:`, err);
+    await supabase.from('stripe_events').delete().eq('id', event.id);
+    return res.status(500).json({ error: 'Handler failed, please retry' });
   }
 
   return res.status(200).json({ received: true });
@@ -373,6 +383,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   } catch (error: any) {
     console.error('Billing error:', error);
-    return res.status(500).json({ error: error.message || 'Billing request failed' });
+    return res.status(error.status === 409 ? 409 : 500).json({ error: error.message || 'Billing request failed' });
   }
 }

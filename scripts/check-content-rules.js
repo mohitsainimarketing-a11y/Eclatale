@@ -41,6 +41,7 @@ const VOCAB_ALLOW = [
   /insights\.(js|ts|tsx)/,
   /["']landscape["']/,
   /landscape|portrait/i,
+  /banned words like "delve"/,   // humanizer prompt names the words it forbids
 ];
 const VOCAB_ALLOW_FILES = [
   'content/guides/corporate-jargons-guide.html', // defines the jargon

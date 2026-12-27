@@ -6,8 +6,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * against the unsubscribe handler. A link that cannot unsubscribe anyone is worse than no link.
  */
 
-export type EmailType = 'confirmation' | 'password_reset' | 'welcome' | 'digest' | 'free_limit' | 'reengagement' | 'industry_briefing';
-export const ALL_EMAIL_TYPES: EmailType[] = ['confirmation', 'password_reset', 'welcome', 'digest', 'free_limit', 'reengagement', 'industry_briefing'];
+export type EmailType = 'confirmation' | 'password_reset' | 'welcome' | 'digest' | 'free_limit' | 'reengagement' | 'industry_briefing' | 'payment_failed' | 'trial_ending';
+export const ALL_EMAIL_TYPES: EmailType[] = ['confirmation', 'password_reset', 'welcome', 'digest', 'free_limit', 'reengagement', 'industry_briefing', 'payment_failed', 'trial_ending'];
 
 export type PrefColumn = 'notif_weekly_digest' | 'notif_post_reminders' | 'notif_industry_briefing' | 'notif_reengagement' | 'notif_plan_notices';
 
@@ -17,12 +17,15 @@ export const PREFERENCE_COLUMN: Partial<Record<EmailType, PrefColumn>> = {
   reengagement: 'notif_reengagement',
   industry_briefing: 'notif_industry_briefing',
   free_limit: 'notif_plan_notices',
+  trial_ending: 'notif_plan_notices',
 };
 
 /** Account emails sent from the no reply address. */
 export const TRANSACTIONAL_TYPES = new Set<EmailType>(['confirmation', 'password_reset']);
 /** Emails that carry no unsubscribe link: the account emails, and the one time welcome at signup. */
-export const NO_UNSUBSCRIBE_TYPES = new Set<EmailType>(['confirmation', 'password_reset', 'welcome']);
+export const NO_UNSUBSCRIBE_TYPES = new Set<EmailType>(['confirmation', 'password_reset', 'welcome', 'payment_failed']);
+/** Billing service notices about a paid plan. No switch and no unsubscribe link, because losing one costs the customer their plan. */
+export const SERVICE_NOTICE_TYPES = new Set<EmailType>(['payment_failed']);
 
 /** The `type` value an email's unsubscribe link carries, or null when the email has no link. */
 export function unsubscribeTypeFor(t: EmailType): string | null {
@@ -41,7 +44,7 @@ const COLUMNS: Record<string, string[]> = {
   notif_industry_briefing: ['notif_industry_briefing'], industry_briefing: ['notif_industry_briefing'],
   notif_reengagement: ['notif_reengagement'], reengagement: ['notif_reengagement'],
   notif_post_reminders: ['notif_post_reminders', 'notif_reengagement'],
-  notif_plan_notices: ['notif_plan_notices'], free_limit: ['notif_plan_notices'],
+  notif_plan_notices: ['notif_plan_notices'], free_limit: ['notif_plan_notices'], trial_ending: ['notif_plan_notices'],
 };
 export function unsubscribeColumns(type: string): string[] | null {
   return Object.prototype.hasOwnProperty.call(COLUMNS, type) ? COLUMNS[type] : null;
@@ -52,6 +55,8 @@ export const KNOWN_UNSUBSCRIBE_TYPES = Object.keys(COLUMNS);
 
 /** A PO box or virtual mailbox. Never a street address. Empty until BRIEF_MAILING_ADDRESS is set. */
 export const mailingAddress = (): string => (process.env.BRIEF_MAILING_ADDRESS || '').trim();
+/** Lifecycle emails (payment failed, trial ending) stay off until a mailing address exists. */
+export const lifecycleEmailsEnabled = (): boolean => mailingAddress() !== '';
 
 export function escapeHtml(s: string): string {
   return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));

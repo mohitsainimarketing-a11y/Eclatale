@@ -51,6 +51,7 @@ import { submitContact } from '../lib/adminInbox';
 import { recordVisit } from '../lib/adminTraffic';
 import { checkBudget } from '../lib/adminAiCost';
 import { onboardingStatus } from '../lib/onboarding';
+import { runLifecycleEmails } from '../lib/lifecycleEmails';
 import { flagsForUser } from '../lib/adminFlags';
 import { announcementsForUser } from '../lib/adminAnnouncements';
 import { checkAlerts } from '../lib/adminAlerts';
@@ -68,6 +69,7 @@ export const config = { maxDuration: 300, api: { bodyParser: { sizeLimit: '15mb'
 const PUBLIC_ACTIONS = new Set(['unsubscribe', 'newsletter-subscribe', 'demo-lead', 'tools-generate', 'e-act', 'e-open', 'e-click', 'admin-api', 'contact-submit', 'track']); // admin-api does its own JWT, role and MFA check
 // Run by the schedulers, with CRON_SECRET.
 const CRON_ACTIONS = new Set([
+  'lifecycle-emails',
   'weekly-digest-cron', 'weekly-industry-briefing-cron', 'reengagement-cron',
   'streak-risk-cron', 'publish-scheduled-posts', 'monday-brief-prepare', 'monday-brief-send',
   // Operator test send, run from the database with the vaulted scheduler secret.
@@ -837,6 +839,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       catch (e: any) { return res.status(e?.status || 500).json({ error: e?.status ? e.message : 'Could not save your feedback. Please try again.' }); }
     }
     if (action === 'alerts-check') return res.json(await checkAlerts(supabase));
+    if (action === 'lifecycle-emails') return res.json(await runLifecycleEmails(supabase));
     if (action === 'admin-nightly') return res.json(await runNightly(supabase));
     if (action === 'ai-budget-check') return res.json(await checkBudget(supabase));
     if (action === 'newsletter-process') return res.json(await processCampaigns(supabase));

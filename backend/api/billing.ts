@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
-import { sendWelcomeEmail } from '../lib/emailService';
+import { sendWelcomeEmail, sendPaymentFailed } from '../lib/emailService';
 import { createNotification } from '../lib/notifications';
 import { requireUser } from '../lib/verifyAuth';
 import { periodEndIso, refundEligibility, hasLiveSubscription, refundableCharge, existingRefund } from '../lib/billingHelpers';
@@ -242,6 +242,11 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
     "We couldn't process your payment. Update your payment method to keep your Individual features.",
     { text: 'Update payment method', url: 'https://eclatale.com/settings' }
   );
+  try {
+    const { data: au } = await supabase.auth.admin.getUserById(profile.id);
+    const { data: pr } = await supabase.from('profiles').select('first_name').eq('id', profile.id).maybeSingle();
+    if (au?.user?.email) await sendPaymentFailed(profile.id, au.user.email, (pr as any)?.first_name || 'there', `invoice:${invoice.id}`);
+  } catch (e) { console.error('Payment failed email error:', e); } // the email must never fail the webhook
 }
 
 async function handleChargeDisputeCreated(dispute: Stripe.Dispute) {

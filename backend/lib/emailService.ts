@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 
 const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
-import { type EmailType, PREFERENCE_COLUMN, TRANSACTIONAL_TYPES, NO_UNSUBSCRIBE_TYPES, unsubscribeTypeFor, addressLineHtml, demoUnsubscribeToken } from './emailPolicy';
+import { type EmailType, PREFERENCE_COLUMN, TRANSACTIONAL_TYPES, NO_UNSUBSCRIBE_TYPES, unsubscribeTypeFor, addressLineHtml, demoUnsubscribeToken, lifecycleEmailsEnabled } from './emailPolicy';
 
 const API_BASE = 'https://api.eclatale.com';
 
@@ -17,6 +17,8 @@ const TEMPLATE_FILE: Record<EmailType, string> = {
   free_limit: 'free-limit.html',
   reengagement: 'reengagement.html',
   industry_briefing: 'industry-briefing.html',
+  payment_failed: 'payment-failed.html',
+  trial_ending: 'trial-ending.html',
 };
 
 const SUBJECTS: Record<EmailType, string> = {
@@ -27,6 +29,8 @@ const SUBJECTS: Record<EmailType, string> = {
   free_limit: "You've used all your free posts this week ⚡",
   reengagement: 'Your personal brand is waiting 👋',
   industry_briefing: "What's working this week",
+  payment_failed: 'Your Eclatale payment did not go through',
+  trial_ending: 'Your Eclatale trial ends soon',
 };
 
 // Which switch controls which email, and which emails carry an unsubscribe link, lives in emailPolicy.ts.
@@ -111,11 +115,16 @@ async function send(
   emailType: EmailType,
   to: string,
   subject: string,
-  bodyVars: Record<string, string>
+  bodyVars: Record<string, string>,
+  dedupeKey?: string
 ): Promise<{ sent: boolean; reason?: string }> {
   if (!(await shouldSend(userId, emailType))) {
     await logEmail(userId, emailType, to, 'skipped', { reason: 'preference_off' });
     return { sent: false, reason: 'preference_off' };
+  }
+  if (dedupeKey) {
+    const { data: done } = await supabase.from('email_log').select('id').eq('user_id', userId).eq('email_type', emailType).eq('status', 'sent').eq('metadata->>key', dedupeKey).limit(1);
+    if (done && done.length) return { sent: false, reason: 'already_sent' };
   }
 
   let unsubLine = '';
@@ -133,7 +142,7 @@ async function send(
   const { transport, from } = getTransport(emailType);
   try {
     await transport.sendMail({ from: `"Eclatale" <${from}>`, to, subject, html, ...(headers ? { headers } : {}) });
-    await logEmail(userId, emailType, to, 'sent');
+    await logEmail(userId, emailType, to, 'sent', dedupeKey ? { key: dedupeKey } : {});
     return { sent: true };
   } catch (error: any) {
     await logEmail(userId, emailType, to, 'failed', { error: String(error?.message || error) });
@@ -253,6 +262,18 @@ export async function sendFreeLimit(userId: string, email: string, firstName: st
     firstName,
     ctaUrl: 'https://eclatale.com/#pricing',
   });
+}
+
+/** Billing notice. Sent once per failed invoice, and only when a mailing address is set. */
+export async function sendPaymentFailed(userId: string, email: string, firstName: string, key: string) {
+  if (!lifecycleEmailsEnabled()) { await logEmail(userId, 'payment_failed', email, 'skipped', { reason: 'no_mailing_address' }); return { sent: false, reason: 'no_mailing_address' }; }
+  return send(userId, 'payment_failed', email, SUBJECTS.payment_failed, { firstName, ctaUrl: 'https://eclatale.com/settings' }, key);
+}
+
+/** Trial reminder. Sent once per subscription, and only when a mailing address is set. */
+export async function sendTrialEnding(userId: string, email: string, firstName: string, endDate: string, key: string) {
+  if (!lifecycleEmailsEnabled()) { await logEmail(userId, 'trial_ending', email, 'skipped', { reason: 'no_mailing_address' }); return { sent: false, reason: 'no_mailing_address' }; }
+  return send(userId, 'trial_ending', email, SUBJECTS.trial_ending, { firstName, endDate, ctaUrl: 'https://eclatale.com/settings' }, key);
 }
 
 export async function sendReengagement(

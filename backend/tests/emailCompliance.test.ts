@@ -39,8 +39,8 @@ test('unknown types and inherited object keys are refused', () => {
   for (const bad of ['', 'nope', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) assert.equal(unsubscribeColumns(bad), null);
 });
 
-test('account emails are exactly confirmation, password reset and welcome', () => {
-  assert.deepEqual([...NO_UNSUBSCRIBE_TYPES].sort(), ['confirmation', 'password_reset', 'welcome']);
+test('emails with no unsubscribe link are the account emails plus the billing notice, and nothing else', () => {
+  assert.deepEqual([...NO_UNSUBSCRIBE_TYPES].sort(), ['confirmation', 'password_reset', 'payment_failed', 'welcome']);
   assert.deepEqual([...TRANSACTIONAL_TYPES].sort(), ['confirmation', 'password_reset']);
 });
 

@@ -11,7 +11,7 @@
 const fs = require('fs');
 const p = require('path');
 
-const ROOTS = ['frontend/src', 'frontend/public', 'backend/lib', 'backend/api', 'content/guides'];
+const ROOTS = ['frontend/src', 'frontend/public', 'backend/lib', 'backend/api', 'backend/templates', 'content/guides'];
 // Individual files outside the roots above. index.html carries the <title> and the OG/Twitter
 // meta, which is the most visible copy on the site: browser tabs, Google results, share cards.
 const EXTRA_FILES = ['frontend/index.html', 'CLAUDE.md'];
@@ -66,6 +66,8 @@ const files = [
   ...ROOTS.flatMap(r => walk(r)).map(f => f.replace(/\\/g, '/')),
   ...EXTRA_FILES.filter(f => fs.existsSync(f)),
 ];
+// HTML entities render as the same dashes, so they count too (&mdash; &ndash; and the numeric forms).
+const DASH_ENTITY = /&(mdash|ndash);|&#(8211|8212|x2013|x2014);/i;
 const dashes = [];
 const vocab = [];
 
@@ -75,7 +77,7 @@ for (const f of files) {
   const vocabOk = VOCAB_ALLOW_FILES.includes(f);
 
   lines.forEach((line, i) => {
-    if (!dashOk && !DASH_LINE_ALLOW.test(line) && (line.includes('—') || line.includes('–'))) {
+    if (!dashOk && !DASH_LINE_ALLOW.test(line) && (line.includes('—') || line.includes('–') || DASH_ENTITY.test(line))) {
       dashes.push(`${f}:${i + 1}  ${line.trim().slice(0, 100)}`);
     }
     if (!vocabOk) {

@@ -64,6 +64,7 @@
     { "source": "/api/monday-brief/day-ideas", "destination": "/api/intelligence?action=brief-day-ideas" },
     { "source": "/api/admin/ai-budget-check", "destination": "/api/intelligence?action=ai-budget-check" },
     { "source": "/api/admin/alerts-check", "destination": "/api/intelligence?action=alerts-check" },
+    { "source": "/api/admin/lifecycle-emails", "destination": "/api/intelligence?action=lifecycle-emails" },
     { "source": "/api/admin/nightly", "destination": "/api/intelligence?action=admin-nightly" },
     { "source": "/api/announcements", "destination": "/api/intelligence?action=announcements-me" },
     { "source": "/api/flags", "destination": "/api/intelligence?action=flags-me" },

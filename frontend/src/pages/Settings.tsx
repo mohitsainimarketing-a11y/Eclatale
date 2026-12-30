@@ -7,6 +7,7 @@ import {
 import { SearchableDropdown, ROLES, INDUSTRIES, SENIORITY_LEVELS, TIMEZONES } from '../components/ProfileDropdowns';
 import AppShell from '../components/AppShell';
 import { apiFetch } from '../lib/apiFetch';
+import { startLinkedInConnect } from '../lib/linkedinConnect';
 import DeleteAccountModal from '../components/DeleteAccountModal';
 
 const supabase = createClient(
@@ -347,12 +348,7 @@ export default function Settings() {
   // The backend builds the LinkedIn link only for the signed-in user.
   const handleConnectLinkedIn = async () => {
     try {
-      const res = await apiFetch(`${API_URL}/api/auth/linkedin/callback`, {
-        method: 'POST', body: JSON.stringify({ action: 'start' }),
-      });
-      const data = await res.json();
-      if (!data.url) throw new Error(data.error);
-      window.location.href = data.url;
+      await startLinkedInConnect();
     } catch (e: any) {
       alert(e?.message || 'Could not start the LinkedIn connection. Please try again.');
     }

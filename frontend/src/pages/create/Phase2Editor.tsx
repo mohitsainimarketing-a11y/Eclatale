@@ -11,6 +11,7 @@ import { apiFetch } from '../../lib/apiFetch';
 import { copyToClipboard } from '../../utils/clipboard';
 import { RICH_TEXT_STYLES, applyStrikethrough } from '../../lib/richText';
 import { useToast } from '../../contexts/ToastContext';
+import { startLinkedInConnect, markPublishAfterConnect, takePublishAfterConnect } from '../../lib/linkedinConnect';
 import { Angle, Source, PostLength, LENGTH_OPTIONS, AuthenticityScoreResult, ResearchBrief } from './types';
 import { computePostQuality, computeOverallQuality, qualityLabel, qualityColor } from './postQuality';
 import { CTA_TEMPLATES } from './hookCtaTemplates';
@@ -724,8 +725,22 @@ export default function Phase2Editor({
     try {
       const statusRes = await apiFetch(`${API_URL}/api/linkedin/status?userId=${userId}`);
       const statusData = await statusRes.json();
-      if (!statusData.connected) {
-        showToast('warning', 'LinkedIn not connected.', { action: { label: 'Connect', onClick: () => { window.location.href = '/settings'; } } });
+      if (!statusData.connected || statusData.expired) {
+        // Save first, so connecting LinkedIn never loses the draft, then bring
+        // the person straight back to this draft instead of the dashboard.
+        const savedId = await persistContent();
+        if (savedId) markPublishAfterConnect(savedId);
+        const returnTo = savedId ? `/create?draft=${encodeURIComponent(savedId)}` : '/create';
+        const reconnect = !!statusData.expired;
+        showToast('info', savedId
+          ? `Your draft is saved. ${reconnect ? 'Reconnect LinkedIn' : 'Connect LinkedIn once'} and you can post it in one click.`
+          : `${reconnect ? 'Reconnect LinkedIn' : 'Connect LinkedIn once'} and you can post in one click.`, {
+          title: reconnect ? 'LinkedIn connection expired' : 'One step left',
+          action: {
+            label: reconnect ? 'Reconnect LinkedIn' : 'Connect LinkedIn',
+            onClick: () => { startLinkedInConnect(returnTo).catch(() => showToast('error', 'Could not start the LinkedIn connection. Try again.')); },
+          },
+        });
         setPublishing(false);
         return;
       }
@@ -755,6 +770,18 @@ export default function Phase2Editor({
     }
     setPublishing(false);
   };
+
+  // Back from connecting LinkedIn with the draft that was waiting: offer to post it.
+  const publishRef = useRef(handlePublish);
+  publishRef.current = handlePublish;
+  useEffect(() => {
+    if (!takePublishAfterConnect(initialPostId)) return;
+    showToast('success', 'Your draft is ready to post.', {
+      title: 'LinkedIn connected',
+      action: { label: 'Post now', onClick: () => { publishRef.current(); } },
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPostId]);
 
   const handleCarousel = () => {
     setCarouselState('generating');

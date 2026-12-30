@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { ArrowLeft, Mail, Lock, Loader2, CheckCircle2 } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
 import { apiBeacon } from '../lib/apiFetch';
+import { homeRouteFor } from '../lib/homeRoute';
 import { loadGoogleIdentityScript, generateNonce } from '../lib/googleIdentity';
 
 const supabase = createClient(
@@ -59,15 +60,15 @@ export default function Auth({ defaultIsLogin = false }: { defaultIsLogin?: bool
         .select('role, domain, goals')
         .eq('id', data.user.id)
         .single();
-      const hasProfile = !!(profile?.role && profile?.domain && profile?.goals?.length);
+      const hasProfile = !!(profile?.role && profile?.domain); // goals are optional in onboarding
 
       await apiBeacon(`${API_URL}/api/email/send-welcome`, { userId: data.user.id });
 
       if (!hasProfile) trackEvent('signup_complete');
 
       const returnTo = new URLSearchParams(window.location.search).get('returnTo');
-      if (hasProfile && returnTo && returnTo.startsWith('/')) window.location.href = returnTo;
-      else window.location.href = hasProfile ? '/dashboard' : '/onboarding';
+      if (hasProfile && returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) window.location.href = returnTo;
+      else window.location.href = hasProfile ? await homeRouteFor(supabase, data.user.id) : '/onboarding';
     } catch (error: any) {
       setMessage(error.message || 'Google sign-in failed.');
       setGoogleLoading(false);
@@ -129,7 +130,9 @@ export default function Auth({ defaultIsLogin = false }: { defaultIsLogin?: bool
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         const returnTo = new URLSearchParams(window.location.search).get('returnTo');
-        window.location.href = returnTo && returnTo.startsWith('/') ? returnTo : '/dashboard';
+        if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) { window.location.href = returnTo; return; }
+        const { data: signedIn } = await supabase.auth.getUser();
+        window.location.href = signedIn.user ? await homeRouteFor(supabase, signedIn.user.id) : '/dashboard';
       } else {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, TrendingUp, ArrowRight, Zap, FileText, FlaskConical, Copy, Check } from 'lucide-react';
 import { apiFetch } from '../../lib/apiFetch';
+import { startLinkedInConnect } from '../../lib/linkedinConnect';
 import { Angle, Source, PostLength, LENGTH_OPTIONS, ResearchBrief } from './types';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
@@ -16,6 +17,8 @@ interface Phase0Props {
   onGoDirectIdea?: (topic: string, length: PostLength) => void;
   onGoWithResearch?: (topic: string, brief: ResearchBrief, length: PostLength) => void;
   initialRepurposeOpen?: boolean;
+  /** false shows a short "connect once" nudge; null while unknown shows nothing. */
+  linkedinConnected?: boolean | null;
 }
 
 interface TrendItem { topic: string; source: string; }
@@ -24,7 +27,14 @@ interface TrendCategory { label: string; items: TrendItem[]; }
 export default function Phase0Picker({
   userId, firstName, voiceLabel,
   onGoIdeas, onGoTrending, onGoRepurpose, onGoIdea, onGoDirectIdea, onGoWithResearch, initialRepurposeOpen,
+  linkedinConnected = null,
 }: Phase0Props) {
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState('');
+  const handleConnect = async () => {
+    setConnecting(true); setConnectError('');
+    try { await startLinkedInConnect('/create'); } catch { setConnectError('Could not start the connection. Try again.'); setConnecting(false); }
+  };
   const [trendCategories, setTrendCategories] = useState<TrendCategory[]>([]);
   const [trendingLoading, setTrendingLoading] = useState(true);
   const [idea, setIdea] = useState('');
@@ -127,6 +137,23 @@ export default function Phase0Picker({
             Hey {displayName}, what are we creating today?
           </h1>
         </div>
+
+        {linkedinConnected === false && (
+          <div role="status" className="flex flex-col sm:flex-row sm:items-center gap-3 bg-white rounded-2xl px-4 py-3" style={{ border: '1.5px solid #EDE8FF' }}>
+            <p className="text-[13px] text-brand-dark flex-1">
+              <span className="font-bold">Connect LinkedIn once</span> so your post goes live in one click. We only post what you publish or schedule.
+            </p>
+            <button
+              onClick={handleConnect}
+              disabled={connecting}
+              className="text-[13px] font-bold px-4 py-2 rounded-full text-white disabled:opacity-60 self-start sm:self-auto"
+              style={{ background: 'linear-gradient(135deg, #7C5CFC 0%, #F72585 100%)' }}
+            >
+              {connecting ? 'Opening LinkedIn...' : 'Connect LinkedIn'}
+            </button>
+            {connectError && <p className="text-[12px] text-red-600" role="alert">{connectError}</p>}
+          </div>
+        )}
 
         {/* Hero input card */}
         <div className="bg-white rounded-2xl overflow-hidden" style={{ boxShadow: '0 8px 40px rgba(124,92,252,0.12)', border: '2px solid #EDE8FF' }}>

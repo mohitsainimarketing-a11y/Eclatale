@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { apiFetch } from '../lib/apiFetch';
+import { takeLinkedInReturnPath } from '../lib/linkedinConnect';
+import { trackEvent } from '../lib/analytics';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
 
@@ -30,7 +32,8 @@ export default function LinkedInFinish() {
         });
         const data = await res.json();
         if (!data.success) throw new Error(data.error || 'Could not connect LinkedIn.');
-        window.location.replace('/dashboard?linkedin=connected');
+        trackEvent('linkedin_connected');
+        window.location.replace(takeLinkedInReturnPath());
       } catch (e: any) {
         setError(e.message || 'Could not connect LinkedIn.');
       }

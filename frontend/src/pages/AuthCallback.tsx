@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { AlertCircle } from 'lucide-react';
 import { apiBeacon } from '../lib/apiFetch';
+import { homeRouteFor } from '../lib/homeRoute';
 import { hasPendingDemo } from '../lib/pendingDemo';
 
 const supabase = createClient(
@@ -60,12 +61,12 @@ export default function AuthCallback() {
         // on every confirmation. Awaited so the redirect below cannot cancel it.
         await apiBeacon(`${API_URL}/api/email/send-welcome`, { userId: userData.user.id });
 
-        const hasProfile = !!(profile?.role && profile?.domain && profile?.goals?.length);
+        const hasProfile = !!(profile?.role && profile?.domain); // goals are optional in onboarding
         // A homepage-demo signup is owed the post they asked for, so send an
         // already-onboarded user to /create rather than the dashboard. A new
         // user still onboards first; Onboarding forwards to /create after.
         if (hasProfile && hasPendingDemo()) window.location.href = '/create';
-        else window.location.href = hasProfile ? '/dashboard' : '/onboarding';
+        else window.location.href = hasProfile ? await homeRouteFor(supabase, userData.user.id) : '/onboarding';
       } catch (err: any) {
         setError(err.message || 'Something went wrong confirming your account.');
       }

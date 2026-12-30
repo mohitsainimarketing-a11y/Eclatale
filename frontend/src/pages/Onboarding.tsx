@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { Check, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
 import { SearchableDropdown, ROLES, INDUSTRIES } from '../components/ProfileDropdowns';
+import { trackEvent } from '../lib/analytics';
 
 const supabase = createClient(
   process.env.REACT_APP_SUPABASE_URL!,
@@ -63,6 +64,7 @@ export default function Onboarding() {
     if (data.user) {
       await supabase.from('profiles').upsert({ id: data.user.id, first_name: firstName.trim(), last_name: lastName.trim(), role, domain: industry, goals });
     }
+    trackEvent('onboarding_complete', { goals: goals.length });
     // Straight into the create flow while motivation is highest, never a
     // detour through the dashboard on the very first post.
     window.location.href = '/create';

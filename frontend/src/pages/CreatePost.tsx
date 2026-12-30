@@ -10,6 +10,7 @@ import Phase2Editor from './create/Phase2Editor';
 import Phase3Publish from './create/Phase3Publish';
 import { Angle, Source, PostLength, ResearchBrief } from './create/types';
 import { consumePendingDemo } from '../lib/pendingDemo';
+import { trackEvent } from '../lib/analytics';
 
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').trim();
 
@@ -234,6 +235,18 @@ export default function CreatePost() {
     });
   }, [fetchAngles]);
 
+  // Known LinkedIn connection state, for the "connect once" nudge on the starting screen.
+  const [linkedinConnected, setLinkedinConnected] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    apiFetch(`${API_URL}/api/linkedin/status?userId=${encodeURIComponent(userId)}`)
+      .then(r => r.json())
+      .then(d => { if (!cancelled) setLinkedinConnected(!!d.connected && !d.expired); })
+      .catch(() => { /* unknown: show no nudge */ });
+    return () => { cancelled = true; };
+  }, [userId]);
+
   const goToPhase = (phase: Phase) => {
     try { sessionStorage.setItem(PHASE_SESSION_KEY, String(phase)); } catch {}
     window.history.pushState({ createPhase: phase }, '');
@@ -307,6 +320,7 @@ export default function CreatePost() {
   const handleBackFromEditor = () => goToPhase(selectedAngle ? 1 : 0);
 
   const handlePublished = (id: string, urn: string) => {
+    trackEvent('post_published');
     setPostId(id);
     setPublishedPostUrn(urn);
     try { sessionStorage.removeItem(PHASE_SESSION_KEY); } catch {}
@@ -411,6 +425,7 @@ export default function CreatePost() {
             onGoDirectIdea={handleGoDirectIdea}
             onGoWithResearch={handleGoWithResearch}
             initialRepurposeOpen={openRepurpose}
+            linkedinConnected={linkedinConnected}
           />
         )}
         {currentPhase === 1 && (

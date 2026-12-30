@@ -136,7 +136,7 @@ function SignupModal({ topic, style, onClose }: { topic: string; style: string; 
       .select('role, domain, goals')
       .eq('id', userId)
       .single();
-    const hasProfile = !!(profile?.role && profile?.domain && profile?.goals?.length);
+    const hasProfile = !!(profile?.role && profile?.domain); // goals are optional in onboarding
     window.location.href = hasProfile ? '/create' : '/onboarding';
   };
 
